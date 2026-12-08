@@ -1,0 +1,25 @@
+{
+  "appeal_id": "A-2102",
+  "claim_id": "C-1105",
+  "original_decision": {
+    "outcome": "denied",
+    "decided_by": "u-sam",
+    "decision_date": "2026-02-20",
+    "cited_section": "B12-2026-01 §7.2",
+    "reason": "Missing physician requisition and prior authorization."
+  },
+  "appeal_filed_date": "2026-03-05",
+  "new_documents": [
+    {
+      "doc_id": "D-0077",
+      "type": "physician_requisition",
+      "received_date": "2026-03-05"
+    },
+    {
+      "doc_id": "D-0078",
+      "type": "prior_authorization",
+      "received_date": "2026-03-05"
+    }
+  ],
+  "status": "submitted"
+}

@@ -1,0 +1,20 @@
+{
+  "appeal_id": "A-2002",
+  "claim_id": "C-1002",
+  "original_decision": {
+    "outcome": "denied",
+    "decided_by": "u-sam",
+    "decision_date": "2026-06-25",
+    "cited_section": "B21-2026-04 §4.2",
+    "reason": "No physician referral provided."
+  },
+  "appeal_filed_date": "2026-07-10",
+  "new_documents": [
+    {
+      "doc_id": "D-0071",
+      "type": "physician_referral",
+      "received_date": "2026-07-10"
+    }
+  ],
+  "status": "submitted"
+}

@@ -1,0 +1,20 @@
+{
+  "appeal_id": "A-2103",
+  "claim_id": "C-1103",
+  "original_decision": {
+    "outcome": "denied",
+    "decided_by": "u-sam",
+    "decision_date": "2026-06-15",
+    "cited_section": "S30-2025-01 §4.2",
+    "reason": "Visit 16 exceeds the 15-visit annual limit."
+  },
+  "appeal_filed_date": "2026-06-30",
+  "new_documents": [
+    {
+      "doc_id": "D-0079",
+      "type": "member_letter",
+      "received_date": "2026-06-30"
+    }
+  ],
+  "status": "submitted"
+}

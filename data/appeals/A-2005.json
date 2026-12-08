@@ -1,0 +1,20 @@
+{
+  "appeal_id": "A-2005",
+  "claim_id": "C-1011",
+  "original_decision": {
+    "outcome": "denied",
+    "decided_by": "u-sam",
+    "decision_date": "2026-10-28",
+    "cited_section": "G45-2026-09 §4.1",
+    "reason": "No prior authorization for non-emergency MRI."
+  },
+  "appeal_filed_date": "2026-11-05",
+  "new_documents": [
+    {
+      "doc_id": "D-0074",
+      "type": "emergency_record",
+      "received_date": "2026-11-05"
+    }
+  ],
+  "status": "submitted"
+}

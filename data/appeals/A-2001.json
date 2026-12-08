@@ -1,0 +1,20 @@
+{
+  "appeal_id": "A-2001",
+  "claim_id": "C-1048",
+  "original_decision": {
+    "outcome": "denied",
+    "decided_by": "u-sam",
+    "decision_date": "2026-04-20",
+    "cited_section": "B21-2026-04 §4.2",
+    "reason": "Visit 9 exceeds the 8-visit annual limit and no physician referral was provided."
+  },
+  "appeal_filed_date": "2026-05-04",
+  "new_documents": [
+    {
+      "doc_id": "D-0070",
+      "type": "visit_history_statement",
+      "received_date": "2026-05-04"
+    }
+  ],
+  "status": "submitted"
+}

@@ -1,0 +1,25 @@
+{
+  "claim_id": "C-1011",
+  "member_id": "M-8100",
+  "plan_id": "G-45",
+  "service_type": "mri",
+  "service_date": "2026-10-12",
+  "filing_date": "2026-10-20",
+  "assigned_queue": "Q-WEST",
+  "visit_or_session_number": null,
+  "emergency": false,
+  "provider_type": null,
+  "documents": [
+    {
+      "doc_id": "D-0026",
+      "type": "itemized_invoice",
+      "received_date": "2026-10-20"
+    },
+    {
+      "doc_id": "D-0027",
+      "type": "physician_requisition",
+      "received_date": "2026-10-20"
+    }
+  ],
+  "status": "submitted"
+}

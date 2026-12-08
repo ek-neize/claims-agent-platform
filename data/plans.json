@@ -1,0 +1,202 @@
+[
+  {
+    "plan_id": "B-21",
+    "code": "B21",
+    "name": "Bronze Health 21",
+    "versions": [
+      {
+        "version": "2025-07",
+        "version_id": "B21-2025-07",
+        "effective_from": "2025-07-01",
+        "effective_to": "2026-03-31",
+        "rules": {
+          "physio_visits": 12,
+          "physio_referral": false,
+          "mri_pa": true,
+          "counselling_sessions": 10,
+          "counsellor": "a registered psychologist or a registered psychotherapist",
+          "filing_days": 180,
+          "appeal_days": 60
+        }
+      },
+      {
+        "version": "2026-04",
+        "version_id": "B21-2026-04",
+        "effective_from": "2026-04-01",
+        "effective_to": null,
+        "rules": {
+          "physio_visits": 8,
+          "physio_referral": true,
+          "mri_pa": true,
+          "counselling_sessions": 12,
+          "counsellor": "a registered psychologist or a registered psychotherapist",
+          "filing_days": 90,
+          "appeal_days": 60
+        }
+      }
+    ]
+  },
+  {
+    "plan_id": "B-21A",
+    "code": "B21A",
+    "name": "Bronze Health 21 Alternate",
+    "versions": [
+      {
+        "version": "2025-07",
+        "version_id": "B21A-2025-07",
+        "effective_from": "2025-07-01",
+        "effective_to": "2026-06-30",
+        "rules": {
+          "physio_visits": 10,
+          "physio_referral": true,
+          "mri_pa": false,
+          "counselling_sessions": 8,
+          "counsellor": "a registered psychologist or a registered psychotherapist",
+          "filing_days": 180,
+          "appeal_days": 90
+        }
+      },
+      {
+        "version": "2026-07",
+        "version_id": "B21A-2026-07",
+        "effective_from": "2026-07-01",
+        "effective_to": null,
+        "rules": {
+          "physio_visits": 10,
+          "physio_referral": true,
+          "mri_pa": true,
+          "counselling_sessions": 8,
+          "counsellor": "a registered psychologist or a registered psychotherapist",
+          "filing_days": 120,
+          "appeal_days": 90
+        }
+      }
+    ]
+  },
+  {
+    "plan_id": "B-12",
+    "code": "B12",
+    "name": "Bronze Health 12",
+    "versions": [
+      {
+        "version": "2025-01",
+        "version_id": "B12-2025-01",
+        "effective_from": "2025-01-01",
+        "effective_to": "2025-12-31",
+        "rules": {
+          "physio_visits": 6,
+          "physio_referral": false,
+          "mri_pa": true,
+          "counselling_sessions": 6,
+          "counsellor": "a registered psychologist",
+          "filing_days": 90,
+          "appeal_days": 30
+        }
+      },
+      {
+        "version": "2026-01",
+        "version_id": "B12-2026-01",
+        "effective_from": "2026-01-01",
+        "effective_to": null,
+        "rules": {
+          "physio_visits": 6,
+          "physio_referral": false,
+          "mri_pa": true,
+          "counselling_sessions": 6,
+          "counsellor": "a registered psychologist or a registered psychotherapist",
+          "filing_days": 90,
+          "appeal_days": 30
+        }
+      }
+    ]
+  },
+  {
+    "plan_id": "S-30",
+    "code": "S30",
+    "name": "Silver Care 30",
+    "versions": [
+      {
+        "version": "2025-01",
+        "version_id": "S30-2025-01",
+        "effective_from": "2025-01-01",
+        "effective_to": "2026-05-31",
+        "rules": {
+          "physio_visits": 15,
+          "physio_referral": false,
+          "mri_pa": false,
+          "counselling_sessions": 15,
+          "counsellor": "a registered psychologist or a registered psychotherapist",
+          "filing_days": 365,
+          "appeal_days": 60
+        }
+      },
+      {
+        "version": "2026-06",
+        "version_id": "S30-2026-06",
+        "effective_from": "2026-06-01",
+        "effective_to": null,
+        "rules": {
+          "physio_visits": 20,
+          "physio_referral": false,
+          "mri_pa": false,
+          "counselling_sessions": 20,
+          "counsellor": "a registered psychologist or a registered psychotherapist",
+          "filing_days": 365,
+          "appeal_days": 60
+        }
+      }
+    ]
+  },
+  {
+    "plan_id": "G-45",
+    "code": "G45",
+    "name": "Gold Plus 45",
+    "versions": [
+      {
+        "version": "2025-01",
+        "version_id": "G45-2025-01",
+        "effective_from": "2025-01-01",
+        "effective_to": "2025-12-31",
+        "rules": {
+          "physio_visits": 20,
+          "physio_referral": false,
+          "mri_pa": false,
+          "counselling_sessions": 20,
+          "counsellor": "a registered psychologist or a registered psychotherapist",
+          "filing_days": 365,
+          "appeal_days": 90
+        }
+      },
+      {
+        "version": "2026-01",
+        "version_id": "G45-2026-01",
+        "effective_from": "2026-01-01",
+        "effective_to": "2026-08-31",
+        "rules": {
+          "physio_visits": 25,
+          "physio_referral": false,
+          "mri_pa": false,
+          "counselling_sessions": 25,
+          "counsellor": "a registered psychologist or a registered psychotherapist",
+          "filing_days": 365,
+          "appeal_days": 90
+        }
+      },
+      {
+        "version": "2026-09",
+        "version_id": "G45-2026-09",
+        "effective_from": "2026-09-01",
+        "effective_to": null,
+        "rules": {
+          "physio_visits": 25,
+          "physio_referral": false,
+          "mri_pa": true,
+          "counselling_sessions": 25,
+          "counsellor": "a registered psychologist or a registered psychotherapist",
+          "filing_days": 365,
+          "appeal_days": 90
+        }
+      }
+    ]
+  }
+]

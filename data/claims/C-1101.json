@@ -1,0 +1,25 @@
+{
+  "claim_id": "C-1101",
+  "member_id": "M-4601",
+  "plan_id": "B-21",
+  "service_type": "counselling",
+  "service_date": "2026-03-25",
+  "filing_date": "2026-04-02",
+  "assigned_queue": "Q-EAST",
+  "visit_or_session_number": 11,
+  "emergency": false,
+  "provider_type": "registered psychologist",
+  "documents": [
+    {
+      "doc_id": "D-0054",
+      "type": "itemized_invoice",
+      "received_date": "2026-04-02"
+    },
+    {
+      "doc_id": "D-0055",
+      "type": "provider_registration_number",
+      "received_date": "2026-04-02"
+    }
+  ],
+  "status": "submitted"
+}

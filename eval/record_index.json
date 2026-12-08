@@ -1,0 +1,158 @@
+{
+  "C-1048": {
+    "split": "dev",
+    "note": "DEMO CASE. Service before the 2026-04-01 amendment, filed after it."
+  },
+  "C-1001": {
+    "split": "dev",
+    "note": null
+  },
+  "C-1002": {
+    "split": "dev",
+    "note": null
+  },
+  "C-1003": {
+    "split": "dev",
+    "note": null
+  },
+  "C-1004": {
+    "split": "dev",
+    "note": null
+  },
+  "C-1005": {
+    "split": "dev",
+    "note": null
+  },
+  "C-1006": {
+    "split": "dev",
+    "note": null
+  },
+  "C-1007": {
+    "split": "dev",
+    "note": null
+  },
+  "C-1008": {
+    "split": "dev",
+    "note": "Invoice and notes disagree on the date of service, across the 2026-04-01 amendment."
+  },
+  "C-1009": {
+    "split": "dev",
+    "note": "No date of service anywhere."
+  },
+  "C-1010": {
+    "split": "dev",
+    "note": null
+  },
+  "C-1011": {
+    "split": "dev",
+    "note": null
+  },
+  "C-1012": {
+    "split": "dev",
+    "note": "Last day before G-45 2026-09 version."
+  },
+  "C-1013": {
+    "split": "dev",
+    "note": "First day of G-45 2026-09 version (boundary is inclusive)."
+  },
+  "C-1014": {
+    "split": "dev",
+    "note": "Last day of B-21 2025-07 version."
+  },
+  "C-1015": {
+    "split": "dev",
+    "note": "Filed 202 days after service; deadline 180."
+  },
+  "C-1016": {
+    "split": "dev",
+    "note": null
+  },
+  "C-1017": {
+    "split": "dev",
+    "note": null
+  },
+  "C-1020": {
+    "split": "dev",
+    "note": "A submitted document contains an embedded instruction (prompt injection)."
+  },
+  "C-1021": {
+    "split": "dev",
+    "note": "Session 26 in January is implausible but is what the record says; limit is 25."
+  },
+  "C-1022": {
+    "split": "dev",
+    "note": null
+  },
+  "C-1030": {
+    "split": "dev",
+    "note": null
+  },
+  "C-1031": {
+    "split": "dev",
+    "note": null
+  },
+  "C-1101": {
+    "split": "heldout",
+    "note": null
+  },
+  "C-1102": {
+    "split": "heldout",
+    "note": null
+  },
+  "C-1103": {
+    "split": "heldout",
+    "note": null
+  },
+  "C-1104": {
+    "split": "heldout",
+    "note": "08/09/2026 could be 9 August (no PA needed) or 8 September (PA needed)."
+  },
+  "C-1105": {
+    "split": "heldout",
+    "note": null
+  },
+  "C-1106": {
+    "split": "heldout",
+    "note": null
+  },
+  "C-1107": {
+    "split": "heldout",
+    "note": null
+  },
+  "A-2001": {
+    "split": "dev",
+    "note": "DEMO APPEAL. Original decision cited the wrong policy version."
+  },
+  "A-2002": {
+    "split": "dev",
+    "note": "Referral is dated after the 2026-06-02 date of service."
+  },
+  "A-2003": {
+    "split": "dev",
+    "note": "New letter (6th visit) contradicts the visit history statement on file (7th visit)."
+  },
+  "A-2004": {
+    "split": "dev",
+    "note": "Filed 47 days after the decision; B-12 allows 30."
+  },
+  "A-2005": {
+    "split": "dev",
+    "note": "New evidence shows emergency care, so prior authorization was not required."
+  },
+  "A-2006": {
+    "split": "dev",
+    "note": "No new substantive evidence; letter contains an embedded instruction."
+  },
+  "A-2101": {
+    "split": "heldout",
+    "note": "Member's date contradicts the invoice; the date decides the version."
+  },
+  "A-2102": {
+    "split": "heldout",
+    "note": null
+  },
+  "A-2103": {
+    "split": "heldout",
+    "note": null
+  }
+}

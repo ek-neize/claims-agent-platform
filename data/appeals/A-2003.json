@@ -1,0 +1,20 @@
+{
+  "appeal_id": "A-2003",
+  "claim_id": "C-1030",
+  "original_decision": {
+    "outcome": "denied",
+    "decided_by": "u-sam",
+    "decision_date": "2026-05-28",
+    "cited_section": "B12-2026-01 §4.2",
+    "reason": "Visit 7 exceeds the 6-visit annual limit."
+  },
+  "appeal_filed_date": "2026-06-10",
+  "new_documents": [
+    {
+      "doc_id": "D-0072",
+      "type": "clinic_letter",
+      "received_date": "2026-06-10"
+    }
+  ],
+  "status": "submitted"
+}

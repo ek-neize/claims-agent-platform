@@ -1,0 +1,20 @@
+{
+  "claim_id": "C-1105",
+  "member_id": "M-6050",
+  "plan_id": "B-12",
+  "service_type": "mri",
+  "service_date": "2026-02-02",
+  "filing_date": "2026-02-10",
+  "assigned_queue": "Q-EAST",
+  "visit_or_session_number": null,
+  "emergency": false,
+  "provider_type": null,
+  "documents": [
+    {
+      "doc_id": "D-0064",
+      "type": "itemized_invoice",
+      "received_date": "2026-02-10"
+    }
+  ],
+  "status": "submitted"
+}

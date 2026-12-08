@@ -1,0 +1,30 @@
+{
+  "claim_id": "C-1030",
+  "member_id": "M-6033",
+  "plan_id": "B-12",
+  "service_type": "physiotherapy",
+  "service_date": "2026-05-14",
+  "filing_date": "2026-05-20",
+  "assigned_queue": "Q-WEST",
+  "visit_or_session_number": 7,
+  "emergency": false,
+  "provider_type": "registered physiotherapist",
+  "documents": [
+    {
+      "doc_id": "D-0049",
+      "type": "itemized_invoice",
+      "received_date": "2026-05-20"
+    },
+    {
+      "doc_id": "D-0050",
+      "type": "treatment_notes",
+      "received_date": "2026-05-20"
+    },
+    {
+      "doc_id": "D-0051",
+      "type": "visit_history_statement",
+      "received_date": "2026-05-20"
+    }
+  ],
+  "status": "submitted"
+}

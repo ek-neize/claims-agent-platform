@@ -1,0 +1,20 @@
+{
+  "appeal_id": "A-2101",
+  "claim_id": "C-1101",
+  "original_decision": {
+    "outcome": "denied",
+    "decided_by": "u-sam",
+    "decision_date": "2026-04-15",
+    "cited_section": "B21-2025-07 §4.3",
+    "reason": "Session 11 exceeds the 10-session annual limit."
+  },
+  "appeal_filed_date": "2026-04-30",
+  "new_documents": [
+    {
+      "doc_id": "D-0076",
+      "type": "member_letter",
+      "received_date": "2026-04-30"
+    }
+  ],
+  "status": "submitted"
+}

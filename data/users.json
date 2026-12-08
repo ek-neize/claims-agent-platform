@@ -1,0 +1,45 @@
+[
+  {
+    "user_id": "u-ana",
+    "display_name": "Ana (fictional)",
+    "role": "claims_analyst",
+    "queues": [
+      "Q-EAST"
+    ]
+  },
+  {
+    "user_id": "u-raj",
+    "display_name": "Raj (fictional)",
+    "role": "claims_analyst",
+    "queues": [
+      "Q-WEST"
+    ]
+  },
+  {
+    "user_id": "u-mei",
+    "display_name": "Mei (fictional)",
+    "role": "appeals_analyst",
+    "queues": [
+      "Q-EAST",
+      "Q-WEST"
+    ]
+  },
+  {
+    "user_id": "u-sam",
+    "display_name": "Sam (fictional)",
+    "role": "claims_reviewer",
+    "queues": [
+      "Q-EAST",
+      "Q-WEST"
+    ]
+  },
+  {
+    "user_id": "u-lee",
+    "display_name": "Lee (fictional)",
+    "role": "appeals_reviewer",
+    "queues": [
+      "Q-EAST",
+      "Q-WEST"
+    ]
+  }
+]

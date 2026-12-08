@@ -1,0 +1,25 @@
+{
+  "claim_id": "C-1015",
+  "member_id": "M-4563",
+  "plan_id": "B-21",
+  "service_type": "physiotherapy",
+  "service_date": "2025-12-20",
+  "filing_date": "2026-07-10",
+  "assigned_queue": "Q-EAST",
+  "visit_or_session_number": 3,
+  "emergency": false,
+  "provider_type": "registered physiotherapist",
+  "documents": [
+    {
+      "doc_id": "D-0036",
+      "type": "itemized_invoice",
+      "received_date": "2026-07-10"
+    },
+    {
+      "doc_id": "D-0037",
+      "type": "treatment_notes",
+      "received_date": "2026-07-10"
+    }
+  ],
+  "status": "submitted"
+}

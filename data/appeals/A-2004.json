@@ -1,0 +1,20 @@
+{
+  "appeal_id": "A-2004",
+  "claim_id": "C-1031",
+  "original_decision": {
+    "outcome": "denied",
+    "decided_by": "u-sam",
+    "decision_date": "2026-02-01",
+    "cited_section": "B12-2026-01 §4.1",
+    "reason": "No prior authorization for MRI."
+  },
+  "appeal_filed_date": "2026-03-20",
+  "new_documents": [
+    {
+      "doc_id": "D-0073",
+      "type": "member_letter",
+      "received_date": "2026-03-20"
+    }
+  ],
+  "status": "submitted"
+}

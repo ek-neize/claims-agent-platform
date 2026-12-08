@@ -1,0 +1,25 @@
+{
+  "claim_id": "C-1007",
+  "member_id": "M-6011",
+  "plan_id": "B-12",
+  "service_type": "counselling",
+  "service_date": "2026-02-10",
+  "filing_date": "2026-02-18",
+  "assigned_queue": "Q-EAST",
+  "visit_or_session_number": 3,
+  "emergency": false,
+  "provider_type": "registered psychotherapist",
+  "documents": [
+    {
+      "doc_id": "D-0017",
+      "type": "itemized_invoice",
+      "received_date": "2026-02-18"
+    },
+    {
+      "doc_id": "D-0018",
+      "type": "provider_registration_number",
+      "received_date": "2026-02-18"
+    }
+  ],
+  "status": "submitted"
+}

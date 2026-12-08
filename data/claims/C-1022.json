@@ -1,0 +1,25 @@
+{
+  "claim_id": "C-1022",
+  "member_id": "M-5150",
+  "plan_id": "B-21A",
+  "service_type": "counselling",
+  "service_date": "2025-09-09",
+  "filing_date": "2025-09-30",
+  "assigned_queue": "Q-WEST",
+  "visit_or_session_number": 3,
+  "emergency": false,
+  "provider_type": "registered psychologist",
+  "documents": [
+    {
+      "doc_id": "D-0047",
+      "type": "itemized_invoice",
+      "received_date": "2025-09-30"
+    },
+    {
+      "doc_id": "D-0048",
+      "type": "provider_registration_number",
+      "received_date": "2025-09-30"
+    }
+  ],
+  "status": "submitted"
+}
