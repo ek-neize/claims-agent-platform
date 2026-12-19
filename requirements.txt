@@ -5,3 +5,4 @@ faiss-cpu
 numpy
 langgraph
 moto[dynamodb]
+bedrock-agentcore

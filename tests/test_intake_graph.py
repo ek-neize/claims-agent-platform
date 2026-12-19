@@ -90,3 +90,52 @@ def test_schema_sent_to_bedrock_has_no_refs():
 def test_scoring_no_access_case():
     case = {"expected": {"next_action": "no_access"}}
     assert score_case(case, {"outcome": "no_access"})["pass"]
+
+
+class LambdaBackedClient:
+    """Stands in for GatewayClient: routes calls through the real Lambda handler (file backend)."""
+
+    def __init__(self, store):
+        import agent_platform.lambda_handler as lh
+        from agent_platform.repository import FileRepository
+        lh._repo, lh._store = FileRepository(), store
+        self.lh, self.calls = lh, []
+
+    def call(self, tool, **arguments):
+        self.calls.append(tool)
+        user = arguments.pop("caller_user_id")
+        return self.lh.handler({"tool": tool, "caller_user_id": user, "arguments": arguments}, None)
+
+
+def test_graph_through_gateway_toolset_with_replay(tmp_path):
+    from agent_platform.toolsets import GatewayToolset
+    store, llm = TaskStore(tmp_path / "t.json"), FakeLLM()
+    client = LambdaBackedClient(store)
+    g = build_graph(LocalSectionRetriever(), llm, toolset=GatewayToolset(client))
+    first = run(g, "Review claim C-1048.", request_id="gw-same")
+    second = run(g, "Review claim C-1048.", request_id="gw-same")
+    assert first["outcome"] == "routed" and first["task"]["created"] is True
+    assert second["task"]["replayed"] is True and second["task"]["task_id"] == first["task"]["task_id"]
+    assert llm.calls == 1 and len(store.all()) == 1
+    assert client.calls[:3] == ["get_case", "get_review_task", "list_case_documents"]
+
+
+def test_gateway_toolset_out_of_scope(tmp_path):
+    from agent_platform.toolsets import GatewayToolset
+    llm = FakeLLM()
+    g = build_graph(LocalSectionRetriever(), llm, toolset=GatewayToolset(LambdaBackedClient(TaskStore(tmp_path / "t.json"))))
+    s = run(g, "Review claim C-1048.", caller=RAJ)
+    assert s["outcome"] == "no_access" and llm.calls == 0
+
+
+def test_runtime_entrypoint_handles_payload(tmp_path, monkeypatch):
+    from agent_platform.toolsets import GatewayToolset
+    import agents.claims_intake.runtime_main as rm
+    store, llm = TaskStore(tmp_path / "t.json"), FakeLLM()
+    monkeypatch.setattr(rm, "_graph", build_graph(LocalSectionRetriever(), llm,
+                                                  toolset=GatewayToolset(LambdaBackedClient(store))))
+    out = rm.handle({"user_id": "u-ana", "request_id": "rt-1", "request": "Review claim C-1048."})
+    assert out["outcome"] == "routed" and out["task"]["created"] is True
+    again = rm.handle({"user_id": "u-ana", "request_id": "rt-1", "request": "Review claim C-1048."})
+    assert again["task"]["replayed"] is True and llm.calls == 1
+    assert rm.handle({"request": "Review claim C-1048."})["outcome"] == "invalid_request"

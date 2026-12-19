@@ -24,7 +24,7 @@ def check(label, cond, detail):
     print(f"{'PASS' if cond else 'FAIL'}  {label}\n      {json.dumps(detail)[:180]}")
 
 tools = gw.list_tools()
-check("tools/list shows the three tools", len(tools) == 3, tools)
+check("tools/list shows the four tools", len(tools) == 4, tools)
 
 r = gw.call("get_case", caller_user_id="u-ana", claim_id="C-1048")
 check("Ana can read C-1048", r.get("ok") and r["case"]["service_date"] == "2026-03-18", r)
@@ -35,6 +35,8 @@ check("Raj gets not_found_or_not_authorized", r == {"ok": False, "error": "not_f
 key = f"gw-replay-{uuid.uuid4().hex[:12]}"
 a = gw.call("create_review_task", caller_user_id="u-ana", claim_id="C-1048", idempotency_key=key, draft=DRAFT)
 b = gw.call("create_review_task", caller_user_id="u-ana", claim_id="C-1048", idempotency_key=key, draft=DRAFT)
+found = gw.call("get_review_task", caller_user_id="u-ana", claim_id="C-1048", idempotency_key=key)
+check("get_review_task finds it", found.get("found") is True and found.get("task_id") == a.get("task_id"), found)
 check("replayed create returns the same task once", a.get("created") is True and b.get("created") is False
       and a.get("task_id") == b.get("task_id"), {"first": a, "second": b})
 

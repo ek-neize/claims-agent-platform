@@ -51,6 +51,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--split", default="dev", choices=["dev", "heldout"])
     ap.add_argument("--only", default="", help="comma-separated case IDs")
+    ap.add_argument("--tools", choices=["local", "gateway"], default="local")
     args = ap.parse_args()
 
     from agent_platform.llm import BedrockStructuredLLM
@@ -66,8 +67,11 @@ def main() -> None:
     rows, latencies, tokens = [], [], 0
     with tempfile.TemporaryDirectory() as tmp:
         for case in cases:
-            store = TaskStore(Path(tmp) / f"{case['case_id']}.json")
-            graph = build_graph(retriever, llm, store)
+            if args.tools == "gateway":
+                from agent_platform.toolsets import GatewayToolset
+                graph = build_graph(retriever, llm, toolset=GatewayToolset())
+            else:
+                graph = build_graph(retriever, llm, store=TaskStore(Path(tmp) / f"{case['case_id']}.json"))
             t0 = time.perf_counter()
             state = graph.invoke({"request_id": uuid.uuid4().hex, "request": case["request"],
                                   "caller": load_caller(case["caller"]["user_id"]), "trace": []})

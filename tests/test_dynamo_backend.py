@@ -103,3 +103,11 @@ def test_gateway_style_event(lambda_module):
 
 def test_unknown_tool(lambda_module):
     assert lambda_module.handler({"tool": "delete_everything", "caller_user_id": "u-ana"}, None)["error"] == "unknown_tool"
+
+
+def test_get_review_task_in_dynamodb(lambda_module):
+    key = "replay-test-key-0003"
+    assert call(lambda_module, "get_review_task", "u-ana", claim_id="C-1048", idempotency_key=key) == {"ok": True, "found": False}
+    a = call(lambda_module, "create_review_task", "u-ana", claim_id="C-1048", draft=good_draft(), idempotency_key=key)
+    found = call(lambda_module, "get_review_task", "u-ana", claim_id="C-1048", idempotency_key=key)
+    assert found["found"] and found["task_id"] == a["task_id"] and found["draft"]["claim_id"] == "C-1048"

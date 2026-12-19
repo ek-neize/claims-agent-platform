@@ -86,16 +86,22 @@ def setup(cp) -> None:
     gw = wait_ready(lambda: cp.get_gateway(gatewayIdentifier=gateway_id), "gateway")
 
     target = find_target(cp, gateway_id)
+    config = {"mcp": {"lambda": {"lambdaArn": lambda_arn, "toolSchema": {"inlinePayload": TOOL_SCHEMAS}}}}
     if target:
-        print(f"target exists: {target['targetId']}")
         target_id = target["targetId"]
+        print(f"target exists: {target_id}; updating tool schemas ({len(TOOL_SCHEMAS)} tools)")
+        cp.update_gateway_target(
+            gatewayIdentifier=gateway_id, targetId=target_id, name=TARGET_NAME,
+            description="get_case, list_case_documents, get_review_task, create_review_task",
+            targetConfiguration=config,
+            credentialProviderConfigurations=[{"credentialProviderType": "GATEWAY_IAM_ROLE"}],
+        )
     else:
-        print("creating Lambda target with 3 tool schemas ...")
+        print(f"creating Lambda target with {len(TOOL_SCHEMAS)} tool schemas ...")
         target_id = cp.create_gateway_target(
             gatewayIdentifier=gateway_id, name=TARGET_NAME,
-            description="get_case, list_case_documents, create_review_task",
-            targetConfiguration={"mcp": {"lambda": {"lambdaArn": lambda_arn,
-                                                    "toolSchema": {"inlinePayload": TOOL_SCHEMAS}}}},
+            description="get_case, list_case_documents, get_review_task, create_review_task",
+            targetConfiguration=config,
             credentialProviderConfigurations=[{"credentialProviderType": "GATEWAY_IAM_ROLE"}],
         )["targetId"]
     wait_ready(lambda: cp.get_gateway_target(gatewayIdentifier=gateway_id, targetId=target_id), "target")

@@ -21,14 +21,14 @@ import time
 
 from .identity import load_caller
 from .repository import default_backend
-from .tools import NOT_FOUND, create_review_task, get_case, list_case_documents
+from .tools import NOT_FOUND, create_review_task, get_case, get_review_task, list_case_documents
 
 log = logging.getLogger()
 log.setLevel(logging.INFO)
 
 _repo, _store = default_backend()   # created once per Lambda container, reused across calls
 
-TOOLS = {"get_case", "list_case_documents", "create_review_task"}
+TOOLS = {"get_case", "list_case_documents", "get_review_task", "create_review_task"}
 
 
 def _tool_name(event: dict, context) -> str | None:
@@ -56,6 +56,9 @@ def handler(event, context):
             result = get_case(caller, args.get("claim_id"), repo=_repo)
         elif tool == "list_case_documents":
             result = list_case_documents(caller, args.get("claim_id"), repo=_repo)
+        elif tool == "get_review_task":
+            result = get_review_task(caller, args.get("claim_id"), args.get("idempotency_key"),
+                                     store=_store, repo=_repo)
         else:
             result = create_review_task(caller, args.get("claim_id"), args.get("draft") or {},
                                         args.get("idempotency_key"), store=_store, repo=_repo)
@@ -64,6 +67,6 @@ def handler(event, context):
     log.info(json.dumps({
         "event": "tool_call", "tool": tool, "caller": user_id, "claim_id": args.get("claim_id"),
         "ok": result.get("ok"), "error": result.get("error"), "task_id": result.get("task_id"),
-        "created": result.get("created"), "ms": round((time.perf_counter() - t0) * 1000, 1),
+        "created": result.get("created"), "found": result.get("found"), "ms": round((time.perf_counter() - t0) * 1000, 1),
     }))
     return result

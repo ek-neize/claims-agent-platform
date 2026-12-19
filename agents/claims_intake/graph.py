@@ -21,8 +21,8 @@ from langgraph.graph import END, StateGraph
 from agent_platform.identity import Caller
 from agent_platform.policy import resolve_version
 from agent_platform.schemas import ClaimDraft
-from agent_platform.tools import (NOT_FOUND, TaskStore, create_review_task, get_case,
-                                  idempotency_key_for, list_case_documents)
+from agent_platform.tools import NOT_FOUND, idempotency_key_for
+from agent_platform.toolsets import LocalToolset
 from agent_platform.validation import validate_draft
 
 from .prompts import PROMPT_VERSION, SYSTEM, USER_TEMPLATE
@@ -68,27 +68,29 @@ def _step(state: IntakeState, name: str, t0: float, **detail: Any) -> list:
     return state.get("trace", []) + [{"step": name, "ms": round((time.perf_counter() - t0) * 1000, 1), **detail}]
 
 
-def build_graph(retriever, llm, store: TaskStore | None = None):
-    store = store or TaskStore()
+def build_graph(retriever, llm, store=None, toolset=None):
+    """toolset: LocalToolset (default) or GatewayToolset. `store` is kept for local runs and tests."""
+    toolset = toolset or LocalToolset(store=store)
 
     # 1. Load the claim with the caller's identity and scope --------------------------
     def load_case(state: IntakeState) -> dict:
         t0 = time.perf_counter()
         m = CLAIM_IN_REQUEST.search(state["request"])
         claim_id = m.group(0) if m else ""
-        case = get_case(state["caller"], claim_id) if claim_id else NOT_FOUND
+        case = toolset.get_case(state["caller"], claim_id) if claim_id else NOT_FOUND
         if not case.get("ok"):
             return {"claim_id": claim_id, "outcome": "no_access",
                     "trace": _step(state, "load_case", t0, result="no case data returned")}
         # Replay check AFTER authorization: a retried request returns the existing task
         # without calling the model again (the model might word the draft differently).
-        existing = store.get(idempotency_key_for(state["request_id"], claim_id, state["caller"]))
-        if existing:
+        key = idempotency_key_for(state["request_id"], claim_id, state["caller"])
+        existing = toolset.get_review_task(state["caller"], claim_id, key)
+        if existing.get("found"):
             return {"claim_id": claim_id, "outcome": "routed", "draft": existing["draft"],
                     "task": {"ok": True, "task_id": existing["task_id"], "created": False,
                              "status": existing["status"], "replayed": True},
                     "trace": _step(state, "load_case", t0, result="replayed request, existing task returned")}
-        docs = list_case_documents(state["caller"], claim_id)["documents"]
+        docs = toolset.list_case_documents(state["caller"], claim_id)["documents"]
         return {"claim_id": claim_id, "case": case["case"], "documents": docs,
                 "trace": _step(state, "load_case", t0, documents=len(docs))}
 
@@ -176,7 +178,7 @@ def build_graph(retriever, llm, store: TaskStore | None = None):
     def create_task(state: IntakeState) -> dict:
         t0 = time.perf_counter()
         key = idempotency_key_for(state["request_id"], state["claim_id"], state["caller"])
-        res = create_review_task(state["caller"], state["claim_id"], state["draft"], key, store=store)
+        res = toolset.create_review_task(state["caller"], state["claim_id"], state["draft"], key)
         if not res.get("ok"):
             return {"outcome": "escalated", "escalation_reason": f"task_creation_failed:{res.get('error')}",
                     "trace": _step(state, "create_task", t0, result=res)}

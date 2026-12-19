@@ -28,6 +28,19 @@ TOOL_SCHEMAS = [
         },
     },
     {
+        "name": "get_review_task",
+        "description": "Read-only: return the caller's existing review task for this idempotency key, if any.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "caller_user_id": CALLER,
+                "claim_id": CLAIM,
+                "idempotency_key": {"type": "string", "description": "16-128 chars, derived from the request ID."},
+            },
+            "required": ["caller_user_id", "claim_id", "idempotency_key"],
+        },
+    },
+    {
         "name": "create_review_task",
         "description": "Create one review task for a validated draft. Idempotent on idempotency_key.",
         "inputSchema": {

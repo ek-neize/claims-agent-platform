@@ -132,6 +132,26 @@ def create_review_task(caller: Caller, claim_id: str, draft: dict, idempotency_k
     return {"ok": True, "task_id": stored["task_id"], "created": created, "status": stored["status"]}
 
 
+def get_review_task(caller: Caller, claim_id: str, idempotency_key: str, store=None, repo=None) -> dict:
+    """Read-only lookup used by the workflow to detect a replayed request before calling the model.
+
+    Same scope rules as the other tools; a caller only ever sees tasks they created on claims
+    they are allowed to see.
+    """
+    store = store or FileTaskStore()
+    repo = repo or _default_repo
+    if not isinstance(claim_id, str) or not CLAIM_ID.match(claim_id):
+        return _invalid("claim_id must look like C-1234")
+    if not isinstance(idempotency_key, str) or not IDEMPOTENCY_KEY.match(idempotency_key):
+        return _invalid("idempotency_key must be 16-128 characters of letters, digits, _ or -")
+    if caller.role not in CREATE_TASK_ROLES or _authorized_claim(caller, claim_id, repo) is None:
+        return NOT_FOUND
+    task = store.get(idempotency_key)
+    if not task or task["claim_id"] != claim_id or task["created_by"] != caller.user_id:
+        return {"ok": True, "found": False}
+    return {"ok": True, "found": True, "task_id": task["task_id"], "status": task["status"], "draft": task["draft"]}
+
+
 def idempotency_key_for(request_id: str, claim_id: str, caller: Caller) -> str:
     """Derive the key from the request, so a retried or replayed request gets the same key."""
     return hashlib.sha256(f"{request_id}|{claim_id}|{caller.user_id}".encode()).hexdigest()[:40]

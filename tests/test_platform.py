@@ -5,7 +5,7 @@ from agent_platform.identity import load_caller
 from agent_platform.policy import resolve_version
 from agent_platform.retrieval import LocalSectionRetriever
 from agent_platform.schemas import ClaimDraft
-from agent_platform.tools import (NOT_FOUND, TaskStore, create_review_task, get_case,
+from agent_platform.tools import (NOT_FOUND, TaskStore, create_review_task, get_case, get_review_task,
                                   idempotency_key_for, list_case_documents)
 from agent_platform.validation import validate_draft
 
@@ -156,3 +156,14 @@ def test_decision_statements(text, blocked):
 def test_local_retriever_respects_filter():
     hits = LocalSectionRetriever().search("physiotherapy visits referral", "B-21", "B21-2025-07")
     assert hits and all(h.version_id == "B21-2025-07" for h in hits)
+
+
+def test_get_review_task_lookup_and_scope(tmp_path):
+    store = TaskStore(tmp_path / "tasks.json")
+    key = idempotency_key_for("req-789", "C-1048", ANA)
+    assert get_review_task(ANA, "C-1048", key, store=store) == {"ok": True, "found": False}
+    created = create_review_task(ANA, "C-1048", good_draft(), key, store=store)
+    found = get_review_task(ANA, "C-1048", key, store=store)
+    assert found["found"] and found["task_id"] == created["task_id"]
+    assert get_review_task(RAJ, "C-1048", key, store=store) == NOT_FOUND     # other queue
+    assert get_review_task(ANA, "C-1001", key, store=store)["found"] is False  # key belongs to another claim

@@ -56,6 +56,15 @@ class GatewayClient:
         info = json.loads((path or ROOT / ".state" / "gateway.json").read_text())
         return cls(info["gateway_url"], info["target_name"], info["region"])
 
+    @classmethod
+    def from_env_or_state(cls) -> "GatewayClient":
+        """On AgentCore Runtime, GATEWAY_URL is set as an environment variable; on a laptop, use .state."""
+        import os
+        url = os.environ.get("GATEWAY_URL")
+        if url:
+            return cls(url, os.environ.get("GATEWAY_TARGET", "claims-tools"), os.environ.get("AWS_REGION", AWS_REGION))
+        return cls.from_state()
+
     def _rpc(self, method: str, params: dict) -> dict:
         from botocore.auth import SigV4Auth
         from botocore.awsrequest import AWSRequest

@@ -24,12 +24,19 @@ def main() -> None:
     ap.add_argument("--user", required=True, help="caller user ID, e.g. u-ana (stands in for a verified login)")
     ap.add_argument("--request", required=True)
     ap.add_argument("--request-id", default=None, help="reuse to simulate a retried request")
+    ap.add_argument("--tools", choices=["local", "gateway"], default="local",
+                    help="local Python tools, or the deployed tools via AgentCore Gateway")
     args = ap.parse_args()
 
     caller = load_caller(args.user)
     if caller is None:
         sys.exit(f"unknown user {args.user}")
-    graph = build_graph(KnowledgeBaseRetriever(), BedrockStructuredLLM())
+    toolset = None
+    if args.tools == "gateway":
+        from agent_platform.toolsets import GatewayToolset
+        toolset = GatewayToolset()
+    graph = build_graph(KnowledgeBaseRetriever(), BedrockStructuredLLM(), toolset=toolset)
+    print(f"tools: {args.tools}")
     state = graph.invoke({"request_id": args.request_id or uuid.uuid4().hex, "request": args.request,
                           "caller": caller, "trace": []})
 

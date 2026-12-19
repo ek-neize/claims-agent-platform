@@ -50,6 +50,6 @@ def test_requests_are_sigv4_signed(monkeypatch):
     assert captured["body"]["params"]["name"] == "claims-tools___get_case"
 
 
-def test_schemas_cover_three_tools_with_caller():
-    assert [t["name"] for t in TOOL_SCHEMAS] == ["get_case", "list_case_documents", "create_review_task"]
+def test_schemas_cover_four_tools_with_caller():
+    assert [t["name"] for t in TOOL_SCHEMAS] == ["get_case", "list_case_documents", "get_review_task", "create_review_task"]
     assert all("caller_user_id" in t["inputSchema"]["required"] for t in TOOL_SCHEMAS)
