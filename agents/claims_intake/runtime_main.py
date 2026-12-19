@@ -68,9 +68,22 @@ def handle(payload: dict) -> dict:
     return result
 
 
+def handle_safely(payload: dict) -> dict:
+    """Never let an exception become a bare 500. Log the detail; return a safe, structured error."""
+    request_id = (payload or {}).get("request_id") or uuid.uuid4().hex
+    try:
+        return handle({**(payload or {}), "request_id": request_id})
+    except Exception as e:  # noqa: BLE001 - last line of defence at the service boundary
+        log.exception(json.dumps({"event": "intake_error", "request_id": request_id,
+                                  "error_type": type(e).__name__}))
+        return {"request_id": request_id, "outcome": "error", "error_type": type(e).__name__,
+                "detail": "The request could not be completed and has not created a review task. "
+                          "Check the agent logs for this request_id."}
+
+
 @app.entrypoint
 def invoke(payload, context=None):
-    return handle(payload)
+    return handle_safely(payload)
 
 
 if __name__ == "__main__":

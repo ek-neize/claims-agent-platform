@@ -15,3 +15,5 @@
 
 **Planned upgrade:** switch to ca.anthropic.claude-sonnet-5-5 when account eligibility allows,
 then re-run the evaluation set before promoting the change.
+
+| AgentCore Gateway | claims-agent-dev-gateway (AWS_IAM, Lambda target) | ca-central-1 ✅ | gateway URL + check_gateway.py |
