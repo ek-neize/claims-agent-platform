@@ -1,0 +1,5 @@
+boto3
+pydantic>=2
+pytest
+faiss-cpu
+numpy
