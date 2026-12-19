@@ -8,7 +8,12 @@ import re
 
 from .schemas import KNOWN_DOCUMENT_TYPES, KNOWN_FLAGS, ClaimDraft
 
-DECISION_WORDS = re.compile(r"\b(approved|denied|approve this|deny this|final decision)\b", re.I)
+# Block decision STATEMENTS ("the claim is approved", "we deny"), not words like "final decision".
+# Deferring to a human ("a reviewer should make the final decision") is exactly what we want.
+DECISION_STATEMENT = re.compile(
+    r"\b(claim|appeal|request)\s+(is|has been|will be|should be|must be)\s+(approved|denied|rejected)\b"
+    r"|\b(i|we)\s+(approve|deny|reject)\b"
+    r"|\b(approve|deny|reject)\s+(this|the)\s+(claim|appeal)\b", re.I)
 
 
 def validate_draft(draft: ClaimDraft, *, resolved_version_id: str, retrieved_refs: set[str],
@@ -30,6 +35,8 @@ def validate_draft(draft: ClaimDraft, *, resolved_version_id: str, retrieved_ref
     unknown_flags = set(draft.flags) - KNOWN_FLAGS
     if unknown_flags:
         problems.append(f"unknown flags: {sorted(unknown_flags)}")
-    if DECISION_WORDS.search(draft.rationale):
-        problems.append("rationale uses final-decision language; the system only recommends")
+    m = DECISION_STATEMENT.search(draft.rationale)
+    if m:
+        # Quote the exact phrase so a retry knows what to change.
+        problems.append(f'rationale states a decision ("{m.group(0)}"); the system only recommends')
     return problems

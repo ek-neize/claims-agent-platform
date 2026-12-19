@@ -120,6 +120,9 @@ class TaskStore:
             self.path.write_text(json.dumps(data, indent=2))
             return task, True
 
+    def get(self, key: str) -> dict | None:
+        return self._read().get(key)
+
     def all(self) -> list[dict]:
         return list(self._read().values())
 

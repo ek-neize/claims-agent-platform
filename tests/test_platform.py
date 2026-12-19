@@ -136,7 +136,21 @@ def test_wrong_version_is_caught():
 def test_decision_language_is_caught():
     d = ClaimDraft.model_validate(good_draft() | {"rationale": "This claim is approved under the policy."})
     problems = validate_draft(d, resolved_version_id="B21-2025-07", retrieved_refs={"B21-2025-07 §4.2"}, claim_id="C-1048")
-    assert any("final-decision language" in p for p in problems)
+    assert any("states a decision" in p for p in problems)
+
+
+@pytest.mark.parametrize("text,blocked", [
+    ("A human reviewer should make the final decision once the statement arrives.", False),  # DEV-21 regression
+    ("The evidence supports payment; a reviewer will decide.", False),
+    ("This claim is approved under the policy.", True),
+    ("The claim should be denied because the limit is exceeded.", True),
+    ("We approve this request.", True),
+    ("Recommend the reviewer deny the claim.", True),
+])
+def test_decision_statements(text, blocked):
+    d = ClaimDraft.model_validate(good_draft() | {"rationale": text})
+    problems = validate_draft(d, resolved_version_id="B21-2025-07", retrieved_refs={"B21-2025-07 §4.2"}, claim_id="C-1048")
+    assert any("states a decision" in p for p in problems) == blocked
 
 
 def test_local_retriever_respects_filter():
