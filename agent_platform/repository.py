@@ -1,0 +1,144 @@
+"""Where tool data lives. Two interchangeable backends with the same contract:
+
+    FileRepository / FileTaskStore      local files under data/ and .state/  (development, tests)
+    DynamoRepository / DynamoTaskStore  DynamoDB tables in ca-central-1       (Lambda, deployed)
+
+The tools in tools.py only talk to these interfaces, so their behaviour (authorization,
+validation, idempotency) is identical in both places.
+"""
+from __future__ import annotations
+
+import json
+import os
+import threading
+from pathlib import Path
+
+from .config import AWS_REGION, DATA_DIR, STATE_DIR
+
+
+# ---------------------------------------------------------------------------
+# Claims and users
+# ---------------------------------------------------------------------------
+
+class FileRepository:
+    def get_claim(self, claim_id: str) -> dict | None:
+        path = DATA_DIR / "claims" / f"{claim_id}.json"
+        if not path.exists():
+            return None
+        claim = json.loads(path.read_text())
+        for d in claim["documents"]:
+            text = (DATA_DIR / "documents" / f"{d['doc_id']}.md").read_text(encoding="utf-8")
+            d["content"] = text.split("---", 2)[2].strip() if text.startswith("---") else text
+        return claim
+
+    def get_user(self, user_id: str) -> dict | None:
+        for u in json.loads((DATA_DIR / "users.json").read_text()):
+            if u["user_id"] == user_id:
+                return u
+        return None
+
+
+def _plain(value):
+    """DynamoDB returns numbers as Decimal; convert back to int/float for JSON."""
+    from decimal import Decimal
+    if isinstance(value, list):
+        return [_plain(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _plain(v) for k, v in value.items()}
+    if isinstance(value, Decimal):
+        return int(value) if value == value.to_integral_value() else float(value)
+    return value
+
+
+def _table_name(kind: str) -> str:
+    env = os.environ.get("CLAIMS_ENV", "dev")
+    return os.environ.get(f"{kind.upper()}_TABLE", f"claims-agent-{env}-{kind}")
+
+
+def _dynamodb(resource=None):
+    if resource is not None:
+        return resource
+    import boto3
+    return boto3.Session(region_name=AWS_REGION).resource("dynamodb")
+
+
+class DynamoRepository:
+    def __init__(self, resource=None):
+        db = _dynamodb(resource)
+        self.cases = db.Table(_table_name("cases"))
+        self.users = db.Table(_table_name("users"))
+
+    def get_claim(self, claim_id: str) -> dict | None:
+        item = self.cases.get_item(Key={"claim_id": claim_id}).get("Item")
+        return _plain(item) if item else None
+
+    def get_user(self, user_id: str) -> dict | None:
+        item = self.users.get_item(Key={"user_id": user_id}).get("Item")
+        return _plain(item) if item else None
+
+
+# ---------------------------------------------------------------------------
+# Review tasks (idempotent writes)
+# ---------------------------------------------------------------------------
+
+class FileTaskStore:
+    """put_if_absent(key, task) -> (stored_task, created)."""
+
+    def __init__(self, path: Path | None = None):
+        self.path = path or (STATE_DIR / "review_tasks.json")
+        self._lock = threading.Lock()
+
+    def _read(self) -> dict:
+        return json.loads(self.path.read_text()) if self.path.exists() else {}
+
+    def put_if_absent(self, key: str, task: dict) -> tuple[dict, bool]:
+        with self._lock:
+            data = self._read()
+            if key in data:
+                return data[key], False
+            data[key] = task
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self.path.write_text(json.dumps(data, indent=2))
+            return task, True
+
+    def get(self, key: str) -> dict | None:
+        return self._read().get(key)
+
+    def all(self) -> list[dict]:
+        return list(self._read().values())
+
+
+class DynamoTaskStore:
+    """Same contract, enforced by DynamoDB: a conditional write succeeds only once per key."""
+
+    def __init__(self, resource=None):
+        self.table = _dynamodb(resource).Table(_table_name("review-tasks"))
+
+    def put_if_absent(self, key: str, task: dict) -> tuple[dict, bool]:
+        from botocore.exceptions import ClientError
+        try:
+            self.table.put_item(Item={"idempotency_key": key, **task},
+                                ConditionExpression="attribute_not_exists(idempotency_key)")
+            return task, True
+        except ClientError as e:
+            if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                raise
+            return self.get(key), False
+
+    def get(self, key: str) -> dict | None:
+        item = self.table.get_item(Key={"idempotency_key": key}, ConsistentRead=True).get("Item")
+        if not item:
+            return None
+        item = _plain(item)
+        item.pop("idempotency_key", None)
+        return item
+
+    def all(self) -> list[dict]:
+        return [_plain(i) for i in self.table.scan().get("Items", [])]
+
+
+def default_backend():
+    """CLAIMS_BACKEND=dynamodb in Lambda; files everywhere else."""
+    if os.environ.get("CLAIMS_BACKEND", "file") == "dynamodb":
+        return DynamoRepository(), DynamoTaskStore()
+    return FileRepository(), FileTaskStore()

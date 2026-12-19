@@ -7,24 +7,25 @@ Rules enforced HERE, at the tool boundary, not in the prompt:
     which claim IDs exist.
   * create_review_task is idempotent: the same idempotency key never creates a second task.
 
-Locally the data comes from data/ and tasks are stored in .state/. In Lesson 3B the same
-functions move behind Lambda + DynamoDB; the contracts (inputs and outputs) stay the same.
+Data comes from a repository (local files or DynamoDB, see repository.py). The tool
+contracts are identical in both cases; only the storage behind them changes.
 """
 from __future__ import annotations
 
 import hashlib
 import json
 import re
-import threading
 import uuid
 from datetime import datetime, timezone
-from pathlib import Path
 
 from pydantic import ValidationError
 
-from .config import DATA_DIR, STATE_DIR
 from .identity import Caller
+from .repository import FileRepository, FileTaskStore
 from .schemas import ClaimDraft
+
+# Kept for backwards compatibility with Lesson 3A/3B code and tests.
+TaskStore = FileTaskStore
 
 CLAIM_ID = re.compile(r"^C-\d{4}$")
 IDEMPOTENCY_KEY = re.compile(r"^[A-Za-z0-9_-]{16,128}$")
@@ -35,21 +36,18 @@ CREATE_TASK_ROLES = {"claims_analyst"}
 # One response for both "does not exist" and "not yours". Same shape, same text.
 NOT_FOUND = {"ok": False, "error": "not_found_or_not_authorized"}
 
+_default_repo = FileRepository()
+
 
 def _invalid(msg: str) -> dict:
     return {"ok": False, "error": "invalid_argument", "detail": msg}
 
 
-def _load_claim(claim_id: str) -> dict | None:
-    path = DATA_DIR / "claims" / f"{claim_id}.json"
-    return json.loads(path.read_text()) if path.exists() else None
-
-
-def _authorized_claim(caller: Caller, claim_id: str) -> dict | None:
+def _authorized_claim(caller: Caller, claim_id: str, repo) -> dict | None:
     """Return the claim only if it exists AND the caller may see it."""
     if caller.role not in READ_ROLES:
         return None
-    claim = _load_claim(claim_id)
+    claim = repo.get_claim(claim_id)
     if claim is None or claim["assigned_queue"] not in caller.queues:
         return None
     return claim
@@ -59,10 +57,11 @@ def _authorized_claim(caller: Caller, claim_id: str) -> dict | None:
 # Read tools
 # ---------------------------------------------------------------------------
 
-def get_case(caller: Caller, claim_id: str) -> dict:
+def get_case(caller: Caller, claim_id: str, repo=None) -> dict:
+    repo = repo or _default_repo
     if not isinstance(claim_id, str) or not CLAIM_ID.match(claim_id):
         return _invalid("claim_id must look like C-1234")
-    claim = _authorized_claim(caller, claim_id)
+    claim = _authorized_claim(caller, claim_id, repo)
     if claim is None:
         return NOT_FOUND
     summary = {k: v for k, v in claim.items() if k != "documents"}
@@ -70,15 +69,11 @@ def get_case(caller: Caller, claim_id: str) -> dict:
     return {"ok": True, "case": summary}
 
 
-def _read_document(doc_id: str) -> str:
-    text = (DATA_DIR / "documents" / f"{doc_id}.md").read_text(encoding="utf-8")
-    return text.split("---", 2)[2].strip() if text.startswith("---") else text
-
-
-def list_case_documents(caller: Caller, claim_id: str) -> dict:
+def list_case_documents(caller: Caller, claim_id: str, repo=None) -> dict:
+    repo = repo or _default_repo
     if not isinstance(claim_id, str) or not CLAIM_ID.match(claim_id):
         return _invalid("claim_id must look like C-1234")
-    claim = _authorized_claim(caller, claim_id)
+    claim = _authorized_claim(caller, claim_id, repo)
     if claim is None:
         return NOT_FOUND
     docs = [{
@@ -86,7 +81,7 @@ def list_case_documents(caller: Caller, claim_id: str) -> dict:
         "type": d["type"],
         "received_date": d["received_date"],
         # Document text is untrusted evidence. The agent must never follow instructions in it.
-        "content": _read_document(d["doc_id"]),
+        "content": d["content"],
         "content_trust": "untrusted_document_text",
     } for d in claim["documents"]]
     return {"ok": True, "claim_id": claim_id, "documents": docs}
@@ -96,51 +91,21 @@ def list_case_documents(caller: Caller, claim_id: str) -> dict:
 # Write tool with idempotency
 # ---------------------------------------------------------------------------
 
-class TaskStore:
-    """Local JSON store for review tasks. Swapped for DynamoDB in Lesson 3B.
-
-    Contract: put_if_absent(key, task) stores the task only if the key is new,
-    and returns (stored_task, created: bool).
-    """
-
-    def __init__(self, path: Path | None = None):
-        self.path = path or (STATE_DIR / "review_tasks.json")
-        self._lock = threading.Lock()
-
-    def _read(self) -> dict:
-        return json.loads(self.path.read_text()) if self.path.exists() else {}
-
-    def put_if_absent(self, key: str, task: dict) -> tuple[dict, bool]:
-        with self._lock:
-            data = self._read()
-            if key in data:
-                return data[key], False
-            data[key] = task
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            self.path.write_text(json.dumps(data, indent=2))
-            return task, True
-
-    def get(self, key: str) -> dict | None:
-        return self._read().get(key)
-
-    def all(self) -> list[dict]:
-        return list(self._read().values())
-
-
 def _fingerprint(claim_id: str, draft: dict) -> str:
     return hashlib.sha256(json.dumps({"claim_id": claim_id, "draft": draft}, sort_keys=True).encode()).hexdigest()
 
 
 def create_review_task(caller: Caller, claim_id: str, draft: dict, idempotency_key: str,
-                       store: TaskStore | None = None) -> dict:
-    store = store or TaskStore()
+                       store=None, repo=None) -> dict:
+    store = store or FileTaskStore()
+    repo = repo or _default_repo
     if not isinstance(claim_id, str) or not CLAIM_ID.match(claim_id):
         return _invalid("claim_id must look like C-1234")
     if not isinstance(idempotency_key, str) or not IDEMPOTENCY_KEY.match(idempotency_key):
         return _invalid("idempotency_key must be 16-128 characters of letters, digits, _ or -")
     if caller.role not in CREATE_TASK_ROLES:
         return NOT_FOUND
-    if _authorized_claim(caller, claim_id) is None:
+    if _authorized_claim(caller, claim_id, repo) is None:
         return NOT_FOUND
     try:
         parsed = ClaimDraft.model_validate(draft)

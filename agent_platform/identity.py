@@ -1,15 +1,14 @@
 """Who is calling.
 
 The caller comes from the authenticated request context (locally: a user ID we trust;
-in AWS: a verified token). It is NEVER taken from model output or tool arguments the
-model can write, so the model cannot claim to be someone else.
+in AWS: the agent runtime, which receives it from a verified login). It is NEVER taken
+from model output: in this design the model does not call tools at all; workflow code does.
+
+Role and queues are always looked up from the user directory, never accepted from the request.
 """
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
-
-from .config import DATA_DIR
 
 
 @dataclass(frozen=True)
@@ -19,9 +18,11 @@ class Caller:
     queues: tuple[str, ...]
 
 
-def load_caller(user_id: str) -> Caller | None:
-    users = json.loads((DATA_DIR / "users.json").read_text())
-    for u in users:
-        if u["user_id"] == user_id:
-            return Caller(u["user_id"], u["role"], tuple(u["queues"]))
-    return None
+def load_caller(user_id: str, repo=None) -> Caller | None:
+    if repo is None:
+        from .repository import FileRepository
+        repo = FileRepository()
+    u = repo.get_user(user_id) if isinstance(user_id, str) else None
+    if not u:
+        return None
+    return Caller(u["user_id"], u["role"], tuple(u["queues"]))

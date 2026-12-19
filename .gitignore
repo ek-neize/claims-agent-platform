@@ -5,3 +5,4 @@ kb_docs/
 .terraform/
 *.tfstate
 *.tfstate.*
+build/
