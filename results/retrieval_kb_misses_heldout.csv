@@ -1,0 +1,6 @@
+config,case_id,expected,hit@1,hit@5,wrong_version@1,wrong_plan@1,top1,query
+KB + no filter,HO-01,B21-2025-07 §4.3,False,False,False,True,B21A-2026-07 §4.3,"Plan B-21, date of service 2026-03-25: How many counselling sessions are covered, and which provider types are eligible?"
+KB + no filter,HO-03,S30-2025-01 §4.2,False,True,False,True,B21-2026-04 §4.2,"Plan S-30, date of service 2026-05-31: How many physiotherapy visits are covered per year, and is a physician referral needed?"
+KB + no filter,HO-07,B21-2026-04 §7.1,False,True,False,True,B21A-2026-07 §7.1,"Plan B-21, date of service 2026-04-20: Which documents are required for a physiotherapy claim?"
+KB + no filter,HO-08,B21-2025-07 §4.3,False,False,False,True,B21A-2026-07 §4.3,"Plan B-21, date of service 2026-03-25: How many counselling sessions are covered, and which provider types are eligible?"
+KB + no filter,HO-08,B21-2025-07 §6.3,False,True,False,True,B21A-2026-07 §6.3,"Plan B-21, date of service 2026-03-25: How should new or conflicting evidence be handled in an appeal?"

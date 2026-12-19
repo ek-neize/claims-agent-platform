@@ -23,3 +23,7 @@ ranked §2.1 Eligibility first because it repeats "plan" and "date of service". 
 **Reranking:** deferred. No headroom on the current set; revisit with a paraphrased question set.
 
 **Limitations:** 10 question templates; small held-out set; 15 candidate sections per version after filtering.
+
+**Held-out on the deployed KB:** identical to local FAISS (pre-filter 8/8 at rank 1, 0% wrong policy;
+no filter 38% Recall@1, 62% wrong plan). p95 latency over 8 calls reflects a single slow request,
+so it is not meaningful at this sample size; latency is measured properly in the Lesson 6 load test.
