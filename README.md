@@ -41,7 +41,7 @@ The same design deployed on **Bedrock Knowledge Bases + S3 Vectors** matched the
 | A decision-language guardrail blocked *"a reviewer should make the final decision"*, so a correct deferral was rejected | match decision **statements**, not keywords; retry feedback quotes the exact phrase | intake 22/23 → **23/23** |
 | Appeals drafts were cut off at the output-token limit, failed the schema check and were silently retried | separate token limit per agent; the model's `stop_reason` and schema errors are now in the trace | appeals tokens **−45%**, p50 latency **18.5 s → 9.9 s**, 6/7 → **7/7** |
 | The first Runtime deploy returned HTTP 500: the plan catalogue wasn't packaged | package only that reference file; the entry point returns structured errors instead of a bare 500 | deployed agent works |
-
+| The tracing library logged prompt text (cloud log scan: 2 matches; 0 identifiers, thanks to guardrail masking) | content capture turned off explicitly on every Runtime; 14-day log retention | scan clean |
 ---
 
 ## Architecture
@@ -212,7 +212,7 @@ Deployment: `terraform apply` in `infra/terraform`, then `scripts/setup_gateway.
 | 1. Stakeholder brief, fictional data, validated evaluation set | ✅ |
 | 2. Retrieval benchmark (FAISS → Bedrock KB + S3 Vectors) | ✅ |
 | 3. Claims intake agent on AgentCore Runtime with Gateway tools | ✅ |
-| 4. Appeals agent on the shared platform | ✅ local · ⏳ Bedrock Guardrails, security tests, deployment |
+| 4. Appeals agent on the shared platform, Bedrock Guardrails, security tests, both agents deployed | ✅ |
 | 5. SageMaker pipeline for manual-rework queue prioritization | planned |
 | 6. CI/CD with evaluation gates, dashboards, load test, rollback | planned |
 | 7. Port one read-only workflow to the Claude Agent SDK | planned |
