@@ -16,3 +16,4 @@ usecase.json
 .terraform/
 kb_docs/
 __pycache__/
+data/ml/

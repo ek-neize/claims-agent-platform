@@ -6,3 +6,6 @@ numpy
 langgraph
 moto[dynamodb]
 bedrock-agentcore
+xgboost-cpu
+scikit-learn
+pandas

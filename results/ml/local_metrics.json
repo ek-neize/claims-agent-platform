@@ -1,0 +1,66 @@
+{
+  "split": {
+    "valid_from": "2026-09-01",
+    "test_from": "2026-11-01"
+  },
+  "capacity": 0.2,
+  "chosen": "logistic",
+  "xgb_params": {
+    "objective": "binary:logistic",
+    "eval_metric": "aucpr",
+    "max_depth": 3,
+    "eta": 0.05,
+    "subsample": 0.8,
+    "colsample_bytree": 0.8,
+    "min_child_weight": 5,
+    "seed": 7
+  },
+  "xgb_best_iteration": 187,
+  "results": {
+    "rule": {
+      "valid": {
+        "pr_auc": 0.295,
+        "roc_auc": 0.682,
+        "precision@20%": 0.335,
+        "recall@20%": 0.418,
+        "brier": null
+      },
+      "test": {
+        "pr_auc": 0.261,
+        "roc_auc": 0.656,
+        "precision@20%": 0.242,
+        "recall@20%": 0.308,
+        "brier": null
+      }
+    },
+    "logistic": {
+      "valid": {
+        "pr_auc": 0.367,
+        "roc_auc": 0.73,
+        "precision@20%": 0.354,
+        "recall@20%": 0.442,
+        "brier": 0.1197
+      },
+      "test": {
+        "pr_auc": 0.306,
+        "roc_auc": 0.667,
+        "precision@20%": 0.288,
+        "recall@20%": 0.365,
+        "brier": 0.1267
+      }
+    },
+    "xgboost": {
+      "valid": {
+        "pr_auc": 0.367,
+        "roc_auc": 0.727,
+        "precision@20%": 0.388,
+        "recall@20%": 0.486,
+        "brier": 0.1198
+      }
+    },
+    "test_pr_auc_gain_vs_rule_95ci": [
+      0.009,
+      0.086
+    ]
+  }
+}
