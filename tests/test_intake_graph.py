@@ -20,7 +20,7 @@ class FakeLLM:
         self.calls = 0
         self.wrong_version = wrong_version
 
-    def call(self, system, user, tool_name, schema):
+    def call(self, system, user, tool_name, schema, **kwargs):
         self.calls += 1
         claim_id = re.search(r'"claim_id": "(C-\d{4})"', user).group(1)
         version = re.search(r"Selected policy version \(by date of service\): (\S+)", user).group(1)
@@ -139,3 +139,16 @@ def test_runtime_entrypoint_handles_payload(tmp_path, monkeypatch):
     again = rm.handle({"user_id": "u-ana", "request_id": "rt-1", "request": "Review claim C-1048."})
     assert again["task"]["replayed"] is True and llm.calls == 1
     assert rm.handle({"request": "Review claim C-1048."})["outcome"] == "invalid_request"
+
+
+def test_runtime_returns_structured_error_not_500(monkeypatch):
+    import agents.claims_intake.runtime_main as rm
+
+    class Boom:
+        def invoke(self, state):
+            raise FileNotFoundError("/var/task/data/plans.json")
+
+    monkeypatch.setattr(rm, "_graph", Boom())
+    out = rm.handle_safely({"user_id": "u-ana", "request_id": "err-1", "request": "Review claim C-1048."})
+    assert out["outcome"] == "error" and out["error_type"] == "FileNotFoundError" and out["request_id"] == "err-1"
+    assert "plans.json" not in json.dumps(out)   # no internal paths leak to the caller

@@ -31,6 +31,22 @@ class FileRepository:
             d["content"] = text.split("---", 2)[2].strip() if text.startswith("---") else text
         return claim
 
+    def get_appeal(self, appeal_id: str) -> dict | None:
+        path = DATA_DIR / "appeals" / f"{appeal_id}.json"
+        if not path.exists():
+            return None
+        appeal = json.loads(path.read_text())
+        for d in appeal["new_documents"]:
+            text = (DATA_DIR / "documents" / f"{d['doc_id']}.md").read_text(encoding="utf-8")
+            d["content"] = text.split("---", 2)[2].strip() if text.startswith("---") else text
+        return appeal
+
+    def find_appeal_id_for_claim(self, claim_id: str) -> str | None:
+        """Most recent appeal on a claim (analysts usually ask by claim ID)."""
+        found = [json.loads(p.read_text()) for p in (DATA_DIR / "appeals").glob("*.json")]
+        found = [a for a in found if a["claim_id"] == claim_id]
+        return max(found, key=lambda a: a["appeal_filed_date"])["appeal_id"] if found else None
+
     def get_user(self, user_id: str) -> dict | None:
         for u in json.loads((DATA_DIR / "users.json").read_text()):
             if u["user_id"] == user_id:
@@ -67,10 +83,21 @@ class DynamoRepository:
         db = _dynamodb(resource)
         self.cases = db.Table(_table_name("cases"))
         self.users = db.Table(_table_name("users"))
+        self.appeals = db.Table(_table_name("appeals"))
 
     def get_claim(self, claim_id: str) -> dict | None:
         item = self.cases.get_item(Key={"claim_id": claim_id}).get("Item")
         return _plain(item) if item else None
+
+    def get_appeal(self, appeal_id: str) -> dict | None:
+        item = self.appeals.get_item(Key={"appeal_id": appeal_id}).get("Item")
+        return _plain(item) if item else None
+
+    def find_appeal_id_for_claim(self, claim_id: str) -> str | None:
+        from boto3.dynamodb.conditions import Key
+        items = self.appeals.query(IndexName="claim_id-index",
+                                   KeyConditionExpression=Key("claim_id").eq(claim_id)).get("Items", [])
+        return max(items, key=lambda a: a["appeal_filed_date"])["appeal_id"] if items else None
 
     def get_user(self, user_id: str) -> dict | None:
         item = self.users.get_item(Key={"user_id": user_id}).get("Item")

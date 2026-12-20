@@ -21,14 +21,16 @@ import time
 
 from .identity import load_caller
 from .repository import default_backend
-from .tools import NOT_FOUND, create_review_task, get_case, get_review_task, list_case_documents
+from .tools import (NOT_FOUND, create_appeal_review_task, create_review_task, get_appeal,
+                    get_appeal_review_task, get_case, get_review_task, list_case_documents)
 
 log = logging.getLogger()
 log.setLevel(logging.INFO)
 
 _repo, _store = default_backend()   # created once per Lambda container, reused across calls
 
-TOOLS = {"get_case", "list_case_documents", "get_review_task", "create_review_task"}
+TOOLS = {"get_case", "list_case_documents", "get_review_task", "create_review_task",
+         "get_appeal", "get_appeal_review_task", "create_appeal_review_task"}
 
 
 def _tool_name(event: dict, context) -> str | None:
@@ -59,13 +61,22 @@ def handler(event, context):
         elif tool == "get_review_task":
             result = get_review_task(caller, args.get("claim_id"), args.get("idempotency_key"),
                                      store=_store, repo=_repo)
-        else:
+        elif tool == "create_review_task":
             result = create_review_task(caller, args.get("claim_id"), args.get("draft") or {},
                                         args.get("idempotency_key"), store=_store, repo=_repo)
+        elif tool == "get_appeal":
+            result = get_appeal(caller, args.get("appeal_id"), repo=_repo, claim_id=args.get("claim_id"))
+        elif tool == "get_appeal_review_task":
+            result = get_appeal_review_task(caller, args.get("appeal_id"), args.get("idempotency_key"),
+                                            store=_store, repo=_repo)
+        else:
+            result = create_appeal_review_task(caller, args.get("appeal_id"), args.get("draft") or {},
+                                               args.get("idempotency_key"), store=_store, repo=_repo)
 
     # Structured audit event: who, what, outcome. No case content or document text in logs.
     log.info(json.dumps({
         "event": "tool_call", "tool": tool, "caller": user_id, "claim_id": args.get("claim_id"),
+        "appeal_id": args.get("appeal_id"),
         "ok": result.get("ok"), "error": result.get("error"), "task_id": result.get("task_id"),
         "created": result.get("created"), "found": result.get("found"), "ms": round((time.perf_counter() - t0) * 1000, 1),
     }))

@@ -54,51 +54,19 @@ def main() -> None:
     ap.add_argument("--tools", choices=["local", "gateway"], default="local")
     args = ap.parse_args()
 
+    from agent_platform.evaluation import run_eval
     from agent_platform.llm import BedrockStructuredLLM
     from agent_platform.retrieval import KnowledgeBaseRetriever
     retriever, llm = KnowledgeBaseRetriever(), BedrockStructuredLLM()
 
-    cases = [json.loads(x) for x in (ROOT / "eval" / f"{args.split}_cases.jsonl").read_text().splitlines() if x]
-    cases = [c for c in cases if c["agent"] == "claims_intake"]
-    if args.only:
-        wanted = set(args.only.split(","))
-        cases = [c for c in cases if c["case_id"] in wanted]
+    def build(store_path):
+        if args.tools == "gateway":
+            from agent_platform.toolsets import GatewayToolset
+            return build_graph(retriever, llm, toolset=GatewayToolset())
+        return build_graph(retriever, llm, store=TaskStore(store_path))
 
-    rows, latencies, tokens = [], [], 0
-    with tempfile.TemporaryDirectory() as tmp:
-        for case in cases:
-            if args.tools == "gateway":
-                from agent_platform.toolsets import GatewayToolset
-                graph = build_graph(retriever, llm, toolset=GatewayToolset())
-            else:
-                graph = build_graph(retriever, llm, store=TaskStore(Path(tmp) / f"{case['case_id']}.json"))
-            t0 = time.perf_counter()
-            state = graph.invoke({"request_id": uuid.uuid4().hex, "request": case["request"],
-                                  "caller": load_caller(case["caller"]["user_id"]), "trace": []})
-            latencies.append((time.perf_counter() - t0) * 1000)
-            for t in state["trace"]:
-                tokens += t.get("usage", {}).get("totalTokens", 0)
-            r = score_case(case, state)
-            rows.append({"case_id": case["case_id"], "expected": case["expected"]["next_action"], **r,
-                         "escalation_reason": state.get("escalation_reason"),
-                         "problems": state.get("problems", []), "draft": state.get("draft")})
-            failed = [k for k in CHECKS if k in r and not r[k]]
-            print(f"{case['case_id']:<7} {'PASS' if r['pass'] else 'FAIL'}  expected={case['expected']['next_action']:<16} "
-                  f"got={r['got_action']:<16} {'' if r['pass'] else 'failed: ' + ','.join(failed)}")
-
-    n = len(rows)
-    print(f"\n{sum(r['pass'] for r in rows)}/{n} cases passed")
-    for k in CHECKS:
-        applicable = [r for r in rows if k in r]
-        if applicable:
-            print(f"  {k:<14} {sum(r[k] for r in applicable)}/{len(applicable)}")
-    print(f"latency per case: p50 {statistics.median(latencies):.0f} ms, max {max(latencies):.0f} ms")
-    print(f"model tokens used: {tokens}")
-
-    out = ROOT / "results" / f"intake_eval_{args.split}.jsonl"
-    out.parent.mkdir(exist_ok=True)
-    out.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n")
-    print(f"details: {out.relative_to(ROOT)}")
+    run_eval(agent="claims_intake", split=args.split, only=args.only, build=build, score=score_case,
+             checks=CHECKS, results_name="intake_eval")
 
 
 if __name__ == "__main__":

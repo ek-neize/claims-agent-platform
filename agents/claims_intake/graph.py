@@ -148,14 +148,15 @@ def build_graph(retriever, llm, store=None, toolset=None):
                              for s in state["sections"])
         user = USER_TEMPLATE.format(request=state["request"], version_id=v["version_id"],
                                     effective_from=v["effective_from"], effective_to=v["effective_to"] or "present",
-                                    facts=json.dumps(facts, indent=2), documents=documents, sections=sections)
+                                    facts=json.dumps(facts, indent=2, ensure_ascii=False), documents=documents, sections=sections)
         if state.get("problems"):
             user += ("\n\nYour previous draft failed these checks. Fix them:\n- " + "\n- ".join(state["problems"]))
         result = llm.call(SYSTEM, user, "submit_claim_draft", ClaimDraft.model_json_schema())
         attempts = state.get("attempts", 0) + 1
         return {"draft": result["input"], "attempts": attempts,
                 "trace": _step(state, "draft", t0, attempt=attempts, prompt_version=PROMPT_VERSION,
-                               usage=result.get("usage", {}), model_ms=result.get("latency_ms"))}
+                               stop_reason=result.get("stop_reason"), usage=result.get("usage", {}),
+                               model_ms=result.get("latency_ms"))}
 
     # 5. Validate citations, version and wording in code --------------------------------
     def validate(state: IntakeState) -> dict:
@@ -163,8 +164,8 @@ def build_graph(retriever, llm, store=None, toolset=None):
         try:
             parsed = ClaimDraft.model_validate(state["draft"])
         except Exception as e:  # schema violation
-            return {"problems": [f"schema: {str(e)[:300]}"],
-                    "trace": _step(state, "validate", t0, ok=False)}
+            problems = [f"schema: {str(e)[:300]}"]
+            return {"problems": problems, "trace": _step(state, "validate", t0, ok=False, problems=problems)}
         # Code-detected flags are added even if the model missed them.
         merged = sorted(set(parsed.flags) | set(state.get("code_flags", [])))
         parsed = parsed.model_copy(update={"flags": merged})

@@ -39,8 +39,11 @@ class BedrockStructuredLLM:
                                                  read_timeout=60))
         self.client = client
 
-    def call(self, system: str, user: str, tool_name: str, schema: dict) -> dict:
-        """Return {"input": <tool input dict>, "usage": {...}, "latency_ms": int}."""
+    def call(self, system: str, user: str, tool_name: str, schema: dict, max_tokens: int = 1500) -> dict:
+        """Return {"input": <tool input dict>, "usage": {...}, "latency_ms": int, "stop_reason": str}.
+
+        stop_reason "max_tokens" means the answer was cut off: raise max_tokens for that agent.
+        """
         t0 = time.perf_counter()
         resp = self.client.converse(
             modelId=self.model_id,
@@ -52,10 +55,11 @@ class BedrockStructuredLLM:
                                         "inputSchema": {"json": inline_refs(schema)}}}],
                 "toolChoice": {"tool": {"name": tool_name}},
             },
-            inferenceConfig={"maxTokens": 1500, "temperature": 0},
+            inferenceConfig={"maxTokens": max_tokens, "temperature": 0},
         )
         for block in resp["output"]["message"]["content"]:
             if "toolUse" in block:
                 return {"input": block["toolUse"]["input"], "usage": resp.get("usage", {}),
-                        "latency_ms": int((time.perf_counter() - t0) * 1000)}
+                        "latency_ms": int((time.perf_counter() - t0) * 1000),
+                        "stop_reason": resp.get("stopReason")}
         raise RuntimeError("model did not return the structured tool call")

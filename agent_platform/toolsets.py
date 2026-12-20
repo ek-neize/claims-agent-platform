@@ -32,6 +32,18 @@ class LocalToolset:
                                               store=self.store, repo=self.repo)
 
 
+    # --- appeals ---
+    def get_appeal(self, caller: Caller, appeal_id: str | None = None, claim_id: str | None = None) -> dict:
+        return local_tools.get_appeal(caller, appeal_id, repo=self.repo, claim_id=claim_id)
+
+    def get_appeal_review_task(self, caller: Caller, appeal_id: str, idempotency_key: str) -> dict:
+        return local_tools.get_appeal_review_task(caller, appeal_id, idempotency_key, store=self.store, repo=self.repo)
+
+    def create_appeal_review_task(self, caller: Caller, appeal_id: str, draft: dict, idempotency_key: str) -> dict:
+        return local_tools.create_appeal_review_task(caller, appeal_id, draft, idempotency_key,
+                                                     store=self.store, repo=self.repo)
+
+
 class GatewayToolset:
     def __init__(self, client=None):
         if client is None:
@@ -51,4 +63,17 @@ class GatewayToolset:
 
     def create_review_task(self, caller: Caller, claim_id: str, draft: dict, idempotency_key: str) -> dict:
         return self.client.call("create_review_task", caller_user_id=caller.user_id, claim_id=claim_id,
+                                idempotency_key=idempotency_key, draft=draft)
+
+    # --- appeals ---
+    def get_appeal(self, caller: Caller, appeal_id: str | None = None, claim_id: str | None = None) -> dict:
+        args = {"appeal_id": appeal_id} if appeal_id else {"claim_id": claim_id}
+        return self.client.call("get_appeal", caller_user_id=caller.user_id, **args)
+
+    def get_appeal_review_task(self, caller: Caller, appeal_id: str, idempotency_key: str) -> dict:
+        return self.client.call("get_appeal_review_task", caller_user_id=caller.user_id, appeal_id=appeal_id,
+                                idempotency_key=idempotency_key)
+
+    def create_appeal_review_task(self, caller: Caller, appeal_id: str, draft: dict, idempotency_key: str) -> dict:
+        return self.client.call("create_appeal_review_task", caller_user_id=caller.user_id, appeal_id=appeal_id,
                                 idempotency_key=idempotency_key, draft=draft)
