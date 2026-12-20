@@ -219,6 +219,8 @@ Deployment: `terraform apply` in `infra/terraform`, then `scripts/setup_gateway.
 
 ## Known limitations
 
+Full list of measured issues and planned changes: [`docs/improvements.md`](docs/improvements.md).
+
 - Small held-out sets; the retrieval questions come from 10 templates, and real analyst phrasing varies more.
 - After filtering, each version has only 15 candidate sections, which makes retrieval easier than on a large policy library.
 - Reranking was deferred because the current question set leaves no headroom.
