@@ -1,0 +1,20 @@
+DEV-24  PASS  expected=route_independent_review got=route_independent_review 
+DEV-25  PASS  expected=route_independent_review got=route_independent_review 
+DEV-26  PASS  expected=route_independent_review got=route_independent_review 
+DEV-27  PASS  expected=route_independent_review got=route_independent_review 
+DEV-28  PASS  expected=route_independent_review got=route_independent_review 
+DEV-29  PASS  expected=route_independent_review got=route_independent_review 
+DEV-30  PASS  expected=no_access                got=no_access                
+
+7/7 scored cases passed
+  action           7/7
+  version          6/6
+  must_cite        6/6
+  must_not_cite    6/6
+  missing_docs     6/6
+  flags            6/6
+  direction        6/6
+  independence     6/6
+latency per case: p50 9856 ms, max 11832 ms
+model tokens used: 28359
+details: results/appeals_eval_dev.jsonl

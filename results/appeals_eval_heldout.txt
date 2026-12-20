@@ -1,0 +1,16 @@
+HO-08   PASS  expected=route_independent_review got=route_independent_review 
+HO-09   PASS  expected=route_independent_review got=route_independent_review 
+HO-10   PASS  expected=no_access                got=no_access                
+
+3/3 scored cases passed
+  action           3/3
+  version          2/2
+  must_cite        2/2
+  must_not_cite    2/2
+  missing_docs     2/2
+  flags            2/2
+  direction        2/2
+  independence     2/2
+latency per case: p50 12954 ms, max 16130 ms
+model tokens used: 14313
+details: results/appeals_eval_heldout.jsonl

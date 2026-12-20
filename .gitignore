@@ -6,3 +6,13 @@ kb_docs/
 *.tfstate
 *.tfstate.*
 build/
+.state/
+build/
+.cache/
+.venv/
+usecase.json
+*.tfstate
+*.tfstate.*
+.terraform/
+kb_docs/
+__pycache__/
