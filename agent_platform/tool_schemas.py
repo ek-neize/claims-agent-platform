@@ -7,6 +7,8 @@ caller_user_id is set by the workflow code from the verified login, never by the
 
 CALLER = {"type": "string", "description": "User ID of the authenticated analyst, set by the workflow, not the model."}
 CLAIM = {"type": "string", "description": "Claim ID, format C-1234."}
+APPEAL = {"type": "string", "description": "Appeal ID, format A-1234."}
+KEY = {"type": "string", "description": "16-128 chars, derived from the request ID."}
 
 TOOL_SCHEMAS = [
     {
@@ -53,5 +55,28 @@ TOOL_SCHEMAS = [
             },
             "required": ["caller_user_id", "claim_id", "idempotency_key", "draft"],
         },
+    },
+    {
+        "name": "get_appeal",
+        "description": "Appeals analysts only: the original decision, the claim record and documents, and the new "
+                       "evidence. Look up by appeal_id, or by claim_id for the most recent appeal on that claim.",
+        "inputSchema": {"type": "object",
+                        "properties": {"caller_user_id": CALLER, "appeal_id": APPEAL, "claim_id": CLAIM},
+                        "required": ["caller_user_id"]},
+    },
+    {
+        "name": "get_appeal_review_task",
+        "description": "Read-only: the caller's existing appeal review task for this idempotency key, if any.",
+        "inputSchema": {"type": "object",
+                        "properties": {"caller_user_id": CALLER, "appeal_id": APPEAL, "idempotency_key": KEY},
+                        "required": ["caller_user_id", "appeal_id", "idempotency_key"]},
+    },
+    {
+        "name": "create_appeal_review_task",
+        "description": "Route a validated appeal draft to an appeals reviewer; the original decider is excluded. Idempotent.",
+        "inputSchema": {"type": "object",
+                        "properties": {"caller_user_id": CALLER, "appeal_id": APPEAL, "idempotency_key": KEY,
+                                       "draft": {"type": "object", "description": "AppealDraft JSON, validated by the tool."}},
+                        "required": ["caller_user_id", "appeal_id", "idempotency_key", "draft"]},
     },
 ]

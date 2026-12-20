@@ -9,3 +9,7 @@ output "users_table" {
 output "review_tasks_table" {
   value = aws_dynamodb_table.review_tasks.name
 }
+
+output "appeals_table" {
+  value = aws_dynamodb_table.appeals.name
+}

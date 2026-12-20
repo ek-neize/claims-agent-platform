@@ -30,6 +30,11 @@ data "aws_iam_policy_document" "tools_lambda" {
     resources = [aws_dynamodb_table.cases.arn, aws_dynamodb_table.users.arn]
   }
   statement {
+    sid       = "ReadAppeals"
+    actions   = ["dynamodb:GetItem", "dynamodb:Query"]
+    resources = [aws_dynamodb_table.appeals.arn, "${aws_dynamodb_table.appeals.arn}/index/claim_id-index"]
+  }
+  statement {
     sid       = "ReviewTasks"
     actions   = ["dynamodb:GetItem", "dynamodb:PutItem"]
     resources = [aws_dynamodb_table.review_tasks.arn]

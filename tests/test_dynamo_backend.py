@@ -46,9 +46,19 @@ def lambda_module(monkeypatch):
             db.create_table(TableName=name, KeySchema=[{"AttributeName": key, "KeyType": "HASH"}],
                             AttributeDefinitions=[{"AttributeName": key, "AttributeType": "S"}],
                             BillingMode="PAY_PER_REQUEST")
+        db.create_table(TableName="claims-agent-dev-appeals",
+                        KeySchema=[{"AttributeName": "appeal_id", "KeyType": "HASH"}],
+                        AttributeDefinitions=[{"AttributeName": "appeal_id", "AttributeType": "S"},
+                                              {"AttributeName": "claim_id", "AttributeType": "S"}],
+                        GlobalSecondaryIndexes=[{"IndexName": "claim_id-index",
+                                                 "KeySchema": [{"AttributeName": "claim_id", "KeyType": "HASH"}],
+                                                 "Projection": {"ProjectionType": "ALL"}}],
+                        BillingMode="PAY_PER_REQUEST")
         sys.path.insert(0, str(ROOT / "scripts"))
         import seed_dynamo
         users, cases = seed_dynamo.build_items()
+        for a in seed_dynamo.build_appeals():
+            db.Table("claims-agent-dev-appeals").put_item(Item=a)
         for u in users:
             db.Table("claims-agent-dev-users").put_item(Item=u)
         for c in cases:
@@ -111,3 +121,22 @@ def test_get_review_task_in_dynamodb(lambda_module):
     a = call(lambda_module, "create_review_task", "u-ana", claim_id="C-1048", draft=good_draft(), idempotency_key=key)
     found = call(lambda_module, "get_review_task", "u-ana", claim_id="C-1048", idempotency_key=key)
     assert found["found"] and found["task_id"] == a["task_id"] and found["draft"]["claim_id"] == "C-1048"
+
+
+def test_appeal_tools_in_dynamodb(lambda_module):
+    r = call(lambda_module, "get_appeal", "u-mei", claim_id="C-1048")          # via the claim_id index
+    assert r["ok"] and r["appeal"]["appeal_id"] == "A-2001" and r["new_documents"]
+    assert call(lambda_module, "get_appeal", "u-ana", claim_id="C-1048") == NOT_FOUND
+    assert call(lambda_module, "get_appeal", "u-sam", appeal_id="A-2001") == NOT_FOUND
+    draft = {"appeal_id": "A-2001", "claim_id": "C-1048", "applicable_policy_version": "B21-2025-07",
+             "timeline": [{"date": "2026-03-18", "event": "Date of service"}, {"date": "2026-04-20", "event": "Decision"}],
+             "original_decision_review": {"cited_section": "B21-2026-04 §4.2", "cited_version_applies": False,
+                                          "assessment": "The cited version was not in force on the date of service."},
+             "findings": [{"point": "Visit 9 is within the 12-visit limit.", "citation": "B21-2025-07 §4.2"}],
+             "conflicting_evidence": [], "missing_documents": [], "flags": [],
+             "recommendation": "overturn_for_review", "rationale": "The evidence supports reversing the outcome."}
+    key = "appeal-replay-key-0001"
+    a = call(lambda_module, "create_appeal_review_task", "u-mei", appeal_id="A-2001", draft=draft, idempotency_key=key)
+    b = call(lambda_module, "create_appeal_review_task", "u-mei", appeal_id="A-2001", draft=draft, idempotency_key=key)
+    assert a["created"] and not b["created"] and a["task_id"] == b["task_id"] and a["excluded_reviewers"] == ["u-sam"]
+    assert call(lambda_module, "get_appeal_review_task", "u-mei", appeal_id="A-2001", idempotency_key=key)["found"]

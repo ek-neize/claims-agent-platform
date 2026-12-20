@@ -37,3 +37,25 @@ resource "aws_dynamodb_table" "review_tasks" {
     type = "S"
   }
 }
+
+# Appeals: prior decision + new evidence. Analysts ask by claim ID, hence the claim_id index.
+resource "aws_dynamodb_table" "appeals" {
+  name         = "${local.prefix}-appeals"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "appeal_id"
+
+  attribute {
+    name = "appeal_id"
+    type = "S"
+  }
+  attribute {
+    name = "claim_id"
+    type = "S"
+  }
+
+  global_secondary_index {
+    name            = "claim_id-index"
+    hash_key        = "claim_id"
+    projection_type = "ALL"
+  }
+}

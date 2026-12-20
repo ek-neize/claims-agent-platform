@@ -107,7 +107,7 @@ data "aws_iam_policy_document" "agent" {
                "bedrock-agentcore:GetWorkloadAccessTokenForUserId"]
     resources = [
       "arn:aws:bedrock-agentcore:${var.region}:${local.account_id}:workload-identity-directory/default",
-      "arn:aws:bedrock-agentcore:${var.region}:${local.account_id}:workload-identity-directory/default/workload-identity/${local.runtime_name}-*",
+      "arn:aws:bedrock-agentcore:${var.region}:${local.account_id}:workload-identity-directory/default/workload-identity/claims_*_${var.environment}-*",
     ]
   }
   statement {
