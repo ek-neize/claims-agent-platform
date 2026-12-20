@@ -38,7 +38,9 @@ def get_graph():
         from agent_platform.retrieval import KnowledgeBaseRetriever
         from agent_platform.toolsets import GatewayToolset
         from agents.claims_intake.graph import build_graph
-        _graph = build_graph(KnowledgeBaseRetriever(), BedrockStructuredLLM(), toolset=GatewayToolset())
+        from agent_platform import guardrails
+        _graph = build_graph(KnowledgeBaseRetriever(), BedrockStructuredLLM(), toolset=GatewayToolset(),
+                             guardrail=guardrails.from_env())
     return _graph
 
 

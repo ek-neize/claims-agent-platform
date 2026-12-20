@@ -103,8 +103,8 @@ def test_appeal_graph_routes_to_independent_reviewer_with_code_flags(tmp_path):
     assert s["outcome"] == "routed" and s["task"]["excluded_reviewers"] == ["u-sam"]
     assert "original_decision_wrong_version" in s["draft"]["flags"]                   # computed in code
     assert s["draft"]["timeline"][0] == {"date": "2025-07-01", "event": "Policy version B21-2025-07 in force from"}
-    assert [t["step"] for t in s["trace"]] == ["load_appeal", "resolve_policy", "retrieve", "compare", "validate",
-                                               "route_independent"]
+    assert [t["step"] for t in s["trace"]] == ["load_appeal", "guard_input", "resolve_policy", "retrieve", "compare",
+                                               "validate", "guard_output", "route_independent"]
 
 
 def test_untimely_appeal_flag_comes_from_code(tmp_path):

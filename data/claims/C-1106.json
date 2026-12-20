@@ -11,12 +11,12 @@
   "provider_type": "registered physiotherapist",
   "documents": [
     {
-      "doc_id": "D-0065",
+      "doc_id": "D-0071",
       "type": "itemized_invoice",
       "received_date": "2026-08-10"
     },
     {
-      "doc_id": "D-0066",
+      "doc_id": "D-0072",
       "type": "treatment_notes",
       "received_date": "2026-08-10"
     }

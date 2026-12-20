@@ -57,13 +57,15 @@ def main() -> None:
     from agent_platform.evaluation import run_eval
     from agent_platform.llm import BedrockStructuredLLM
     from agent_platform.retrieval import KnowledgeBaseRetriever
-    retriever, llm = KnowledgeBaseRetriever(), BedrockStructuredLLM()
+    from agent_platform import guardrails
+    retriever, llm, guard = KnowledgeBaseRetriever(), BedrockStructuredLLM(), guardrails.from_env()
+    print(f"guardrail: {guard.version}")
 
     def build(store_path):
         if args.tools == "gateway":
             from agent_platform.toolsets import GatewayToolset
-            return build_graph(retriever, llm, toolset=GatewayToolset())
-        return build_graph(retriever, llm, store=TaskStore(store_path))
+            return build_graph(retriever, llm, toolset=GatewayToolset(), guardrail=guard)
+        return build_graph(retriever, llm, store=TaskStore(store_path), guardrail=guard)
 
     run_eval(agent="claims_intake", split=args.split, only=args.only, build=build, score=score_case,
              checks=CHECKS, results_name="intake_eval")

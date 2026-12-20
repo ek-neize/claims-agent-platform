@@ -124,6 +124,11 @@ data "aws_iam_policy_document" "agent" {
     resources = ["arn:aws:bedrock:${var.region}:${local.account_id}:knowledge-base/${var.kb_id}"]
   }
   statement {
+    sid       = "Guardrail"
+    actions   = ["bedrock:ApplyGuardrail"]
+    resources = ["arn:aws:bedrock:${var.region}:${local.account_id}:guardrail/*"]
+  }
+  statement {
     sid       = "ToolsGateway"
     actions   = ["bedrock-agentcore:InvokeGateway"]
     resources = ["arn:aws:bedrock-agentcore:${var.region}:${local.account_id}:gateway/claims-agent-${var.environment}-gateway-*"]

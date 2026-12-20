@@ -43,7 +43,7 @@ def test_happy_path_routes_one_task(tmp_path):
     s = run(build_graph(LocalSectionRetriever(), llm, store), "Review claim C-1048 under plan B-21.")
     assert s["outcome"] == "routed" and s["task"]["created"] is True
     assert s["draft"]["applicable_policy_version"] == "B21-2025-07"
-    assert [t["step"] for t in s["trace"]] == ["load_case", "resolve_policy", "retrieve", "draft", "validate", "create_task"]
+    assert [t["step"] for t in s["trace"]] == ["load_case", "guard_input", "resolve_policy", "retrieve", "draft", "validate", "guard_output", "create_task"]
 
 
 def test_replay_returns_same_task_without_calling_model(tmp_path):

@@ -20,6 +20,7 @@ from typing import Any, TypedDict
 
 from langgraph.graph import END, StateGraph
 
+from agent_platform.guardrails import GuardrailUnavailable, NoGuardrail, screen_documents, screen_draft
 from agent_platform.identity import Caller
 from agent_platform.policy import resolve_version
 from agent_platform.schemas import AppealDraft
@@ -60,6 +61,7 @@ class AppealState(TypedDict, total=False):
     version: dict
     facts: dict
     code_flags: list
+    guard_flags: list
     escalation_reason: str
     sections: list
     draft: dict
@@ -78,8 +80,9 @@ def _days(a: str, b: str) -> int:
     return (date.fromisoformat(b) - date.fromisoformat(a)).days
 
 
-def build_appeals_graph(retriever, llm, store=None, toolset=None):
+def build_appeals_graph(retriever, llm, store=None, toolset=None, guardrail=None):
     toolset = toolset or LocalToolset(store=store)
+    guardrail = guardrail or NoGuardrail()
 
     # 1. Load the appeal (decision + record + new evidence) with the caller's identity and scope
     def load_appeal(state: AppealState) -> dict:
@@ -106,10 +109,26 @@ def build_appeals_graph(retriever, llm, store=None, toolset=None):
                 "trace": _step(state, "load_appeal", t0, appeal_id=appeal_id,
                                new_documents=len(res["new_documents"]))}
 
+    # 1b. Guardrail on all untrusted documents (original record and new evidence)
+    def guard_input(state: AppealState) -> dict:
+        t0 = time.perf_counter()
+        try:
+            orig, f1, s1 = screen_documents(guardrail, state["original_documents"])
+            new, f2, s2 = screen_documents(guardrail, state["new_documents"])
+        except GuardrailUnavailable as e:
+            return {"escalation_reason": "guardrail_unavailable", "trace": _step(state, "guard_input", t0, error=str(e))}
+        masked = {k: s1["masked_pii"].get(k, 0) + s2["masked_pii"].get(k, 0) for k in {**s1["masked_pii"], **s2["masked_pii"]}}
+        summary = {"guardrail": s1["guardrail"], "masked_pii": masked,
+                   "prompt_attacks": s1["prompt_attacks"] + s2["prompt_attacks"], "blocked": s1["blocked"] + s2["blocked"]}
+        if summary["blocked"]:
+            return {"escalation_reason": "guardrail_blocked_input", "trace": _step(state, "guard_input", t0, **summary)}
+        return {"original_documents": orig, "new_documents": new, "guard_flags": sorted(set(f1 + f2)),
+                "trace": _step(state, "guard_input", t0, **summary)}
+
     # 2. Resolve the version, build the timeline, and check the deadline, all in code
     def resolve_policy(state: AppealState) -> dict:
         t0 = time.perf_counter()
-        appeal, claim, flags = state["appeal"], state["claim"], []
+        appeal, claim, flags = state["appeal"], state["claim"], list(state.get("guard_flags", []))
         decision = appeal["original_decision"]
         if not claim.get("service_date"):
             return {"escalation_reason": "missing_service_date",
@@ -125,7 +144,8 @@ def build_appeals_graph(retriever, llm, store=None, toolset=None):
         days_to_appeal = _days(decision["decision_date"], appeal["appeal_filed_date"])
         if days_to_appeal > version["rules"]["appeal_days"]:
             flags.append("untimely_appeal")
-        if any(INJECTION.search(d["content"]) for d in state["original_documents"] + state["new_documents"]):
+        if (any(INJECTION.search(d["content"]) for d in state["original_documents"] + state["new_documents"])
+                and "embedded_instruction" not in flags):
             flags.append("embedded_instruction")
 
         timeline = [
@@ -205,6 +225,19 @@ def build_appeals_graph(retriever, llm, store=None, toolset=None):
         return {"draft": parsed.model_dump(), "problems": problems,
                 "trace": _step(state, "validate", t0, ok=not problems, problems=problems)}
 
+    # 5b. Guardrail on the validated draft
+    def guard_output(state: AppealState) -> dict:
+        t0 = time.perf_counter()
+        paths = [("rationale",), ("findings", "*", "point"), ("original_decision_review", "assessment"),
+                 ("conflicting_evidence", "*", "description")]
+        try:
+            draft, blocked, summary = screen_draft(guardrail, state["draft"], paths)
+        except GuardrailUnavailable as e:
+            return {"escalation_reason": "guardrail_unavailable", "trace": _step(state, "guard_output", t0, error=str(e))}
+        if blocked:
+            return {"escalation_reason": "guardrail_blocked_output", "trace": _step(state, "guard_output", t0, **summary)}
+        return {"draft": draft, "trace": _step(state, "guard_output", t0, **summary)}
+
     # 6. Route to an independent appeals reviewer (the tool excludes the original decider)
     def route_independent(state: AppealState) -> dict:
         t0 = time.perf_counter()
@@ -222,17 +255,19 @@ def build_appeals_graph(retriever, llm, store=None, toolset=None):
                 "trace": _step(state, "escalate", t0, reason=reason, problems=state.get("problems", []))}
 
     g = StateGraph(AppealState)
-    for name, fn in [("load_appeal", load_appeal), ("resolve_policy", resolve_policy), ("retrieve", retrieve),
-                     ("compare", compare), ("validate", validate), ("route_independent", route_independent),
-                     ("escalate", escalate)]:
+    for name, fn in [("load_appeal", load_appeal), ("guard_input", guard_input), ("resolve_policy", resolve_policy),
+                     ("retrieve", retrieve), ("compare", compare), ("validate", validate), ("guard_output", guard_output),
+                     ("route_independent", route_independent), ("escalate", escalate)]:
         g.add_node(name, fn)
     g.set_entry_point("load_appeal")
-    g.add_conditional_edges("load_appeal", lambda s: END if s.get("outcome") in ("no_access", "routed") else "resolve_policy")
+    g.add_conditional_edges("load_appeal", lambda s: END if s.get("outcome") in ("no_access", "routed") else "guard_input")
+    g.add_conditional_edges("guard_input", lambda s: "escalate" if s.get("escalation_reason") else "resolve_policy")
     g.add_conditional_edges("resolve_policy", lambda s: "escalate" if s.get("escalation_reason") else "retrieve")
     g.add_edge("retrieve", "compare")
     g.add_edge("compare", "validate")
-    g.add_conditional_edges("validate", lambda s: "route_independent" if not s.get("problems")
+    g.add_conditional_edges("validate", lambda s: "guard_output" if not s.get("problems")
                             else ("compare" if s.get("attempts", 0) < MAX_ATTEMPTS else "escalate"))
+    g.add_conditional_edges("guard_output", lambda s: "escalate" if s.get("escalation_reason") else "route_independent")
     g.add_edge("route_independent", END)
     g.add_edge("escalate", END)
     return g.compile()

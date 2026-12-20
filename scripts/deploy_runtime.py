@@ -62,6 +62,8 @@ def deploy(cp, s3, args) -> None:
         sys.exit("build the package first: ./scripts/build_agent.sh")
     bucket, role_arn, name = tf("agent_code_bucket"), tf("agent_role_arn"), tf("agent_runtime_name")
     gateway = json.loads((ROOT / ".state" / "gateway.json").read_text())
+    guardrail_state = ROOT / ".state" / "guardrail.json"
+    guard = json.loads(guardrail_state.read_text()) if guardrail_state.exists() else {}
 
     digest = hashlib.sha256(PACKAGE.read_bytes()).hexdigest()[:12]
     key = f"claims_intake/{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}-{digest}.zip"
@@ -82,6 +84,7 @@ def deploy(cp, s3, args) -> None:
             "GATEWAY_URL": gateway["gateway_url"],
             "GATEWAY_TARGET": gateway["target_name"],
             "RELEASE_KEY": key,           # lets every log line be tied to a release
+            **({"GUARDRAIL_ID": guard["guardrail_id"], "GUARDRAIL_VERSION": guard["guardrail_version"]} if guard else {}),
         },
         description=f"Claims intake agent; release {key}",
     )
@@ -97,7 +100,8 @@ def deploy(cp, s3, args) -> None:
                                              **config)["agentRuntimeId"]
     r = wait_ready(cp, runtime_id)
     info = {"runtime_arn": r["agentRuntimeArn"], "runtime_id": runtime_id,
-            "version": r.get("agentRuntimeVersion"), "release_key": key, "region": REGION}
+            "version": r.get("agentRuntimeVersion"), "release_key": key, "region": REGION,
+            "guardrail": f"{guard['guardrail_id']}:v{guard['guardrail_version']}" if guard else "disabled"}
     STATE.write_text(json.dumps(info, indent=2))
     print(json.dumps(info, indent=2))
 

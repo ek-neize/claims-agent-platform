@@ -12,6 +12,7 @@ import json
 import sys
 import uuid
 
+from agent_platform import guardrails
 from agent_platform.identity import load_caller
 from agent_platform.llm import BedrockStructuredLLM
 from agent_platform.retrieval import KnowledgeBaseRetriever
@@ -35,7 +36,7 @@ def main() -> None:
     if args.tools == "gateway":
         from agent_platform.toolsets import GatewayToolset
         toolset = GatewayToolset()
-    graph = build_graph(KnowledgeBaseRetriever(), BedrockStructuredLLM(), toolset=toolset)
+    graph = build_graph(KnowledgeBaseRetriever(), BedrockStructuredLLM(), toolset=toolset, guardrail=guardrails.from_env())
     print(f"tools: {args.tools}")
     state = graph.invoke({"request_id": args.request_id or uuid.uuid4().hex, "request": args.request,
                           "caller": caller, "trace": []})

@@ -11,12 +11,12 @@
   "appeal_filed_date": "2026-03-05",
   "new_documents": [
     {
-      "doc_id": "D-0077",
+      "doc_id": "D-0083",
       "type": "physician_requisition",
       "received_date": "2026-03-05"
     },
     {
-      "doc_id": "D-0078",
+      "doc_id": "D-0084",
       "type": "prior_authorization",
       "received_date": "2026-03-05"
     }
