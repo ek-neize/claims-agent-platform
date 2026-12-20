@@ -51,3 +51,29 @@ Measured issues and known gaps, noted while building. Each item says what was ob
 - Appeals drafts truncated at the token limit; per-agent limit and stop_reason in trace (tokens -45%, p50 -47%).
 - `§` escaped as `\u00a7` in prompts; now kept as-is in both agents.
 - Plan catalogue missing from the Runtime package; build now includes only that reference file.
+
+## Done: prompt text in tracing logs (2026-12-19)
+
+**Found by:** `scripts/scan_cloud_logs.py` (cloud log scan after deploying both agents).
+
+| | Before | After |
+|---|---|---|
+| Sensitive identifiers in any log group | 0 (masked by the guardrail before the model call) | 0 |
+| Case text in the intake Runtime logs | 2 matches in `otel-rt-logs`, logger `opentelemetry.instrumentation.botocore.bedrock-runtime` | 0 |
+| Runtime setting | not set (prompt content captured) | `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=false` |
+| Runtime log retention | never expires | 14 days |
+
+**Cause:** the tracing library's Bedrock instrumentation recorded the prompts sent to the model as log events.
+Our own audit events only ever held IDs and outcomes; this came from the platform's instrumentation.
+
+**Fix:** content capture turned off explicitly in `scripts/deploy_runtime.py` for every Runtime
+(intake release v4, appeals release v2), plus a 14-day retention policy on the Runtime log groups.
+
+**Proof:** a fresh C-1060 request on the fixed release, then `scan_cloud_logs.py --minutes 10`: 8/8 CLEAN.
+
+**What went wrong in verifying it, and what I changed:**
+- Two quick ad-hoc checks "passed" without proving anything: one searched the wrong phrase, and one did not
+  paginate (`filter_log_events` can return an empty page with a next-page token).
+- A scan that ran before the redeploy was misread as a post-fix result.
+- Rule now: verify a fix with the tool that found the problem, on new traffic, over a window that excludes old events.
+- The scanner now accepts `--minutes` and prints the window it actually used.

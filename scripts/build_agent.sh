@@ -3,8 +3,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-BUILD=build/agent
-rm -rf "$BUILD" build/agent_runtime.zip
+AGENT="${1:-intake}"                       # intake | appeals
+case "$AGENT" in
+  intake)  MODULE="agents.claims_intake.runtime_main" ;;
+  appeals) MODULE="agents.appeals_review.runtime_main" ;;
+  *) echo "usage: $0 [intake|appeals]"; exit 1 ;;
+esac
+BUILD="build/agent_$AGENT"
+ZIP="build/agent_runtime_$AGENT.zip"
+rm -rf "$BUILD" "$ZIP"
 mkdir -p "$BUILD"
 
 # Dependencies compiled for Runtime's platform (ARM64 / Graviton), not your laptop's.
@@ -18,8 +25,8 @@ cp -r agent_platform agents "$BUILD/"
 # Only this file is packaged; claims, documents and evaluation answers stay out of the release.
 mkdir -p "$BUILD/data" && cp data/plans.json "$BUILD/data/"
 find "$BUILD" -name "__pycache__" -prune -exec rm -rf {} +
-cat > "$BUILD/main.py" <<'PY'
-from agents.claims_intake.runtime_main import app
+cat > "$BUILD/main.py" <<PY
+from $MODULE import app
 
 if __name__ == "__main__":
     app.run()
@@ -27,5 +34,5 @@ PY
 
 # Runtime uses POSIX permissions: make everything readable.
 chmod -R a+rX "$BUILD"
-(cd "$BUILD" && zip -qr ../agent_runtime.zip .)
-echo "built build/agent_runtime.zip ($(du -h build/agent_runtime.zip | cut -f1))"
+(cd "$BUILD" && zip -qr "../$(basename "$ZIP")" .)
+echo "built $ZIP for agent '$AGENT' ($(du -h "$ZIP" | cut -f1))"

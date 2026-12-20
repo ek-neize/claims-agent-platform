@@ -22,6 +22,16 @@ def read_document(doc_id: str) -> str:
     return text.split("---", 2)[2].strip() if text.startswith("---") else text
 
 
+def build_appeals() -> list[dict]:
+    appeals = []
+    for path in sorted((DATA / "appeals").glob("*.json")):
+        appeal = json.loads(path.read_text())
+        assert not any(k.startswith("_") for k in appeal), f"answer-key field in {path.name}"
+        appeal["new_documents"] = [{**d, "content": read_document(d["doc_id"])} for d in appeal["new_documents"]]
+        appeals.append(appeal)
+    return appeals
+
+
 def build_items() -> tuple[list[dict], list[dict]]:
     users = json.loads((DATA / "users.json").read_text())
     cases = []
@@ -49,7 +59,8 @@ def main() -> None:
 
     import boto3
     db = boto3.Session(region_name=args.region).resource("dynamodb")
-    for table_name, items in ((f"{prefix}-users", users), (f"{prefix}-cases", cases)):
+    appeals = build_appeals()
+    for table_name, items in ((f"{prefix}-users", users), (f"{prefix}-cases", cases), (f"{prefix}-appeals", appeals)):
         table = db.Table(table_name)
         with table.batch_writer() as batch:
             for item in items:

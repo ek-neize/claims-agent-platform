@@ -24,7 +24,7 @@ def check(label, cond, detail):
     print(f"{'PASS' if cond else 'FAIL'}  {label}\n      {json.dumps(detail)[:180]}")
 
 tools = gw.list_tools()
-check("tools/list shows the four tools", len(tools) == 4, tools)
+check("tools/list shows the seven tools", len(tools) == 7, tools)
 
 r = gw.call("get_case", caller_user_id="u-ana", claim_id="C-1048")
 check("Ana can read C-1048", r.get("ok") and r["case"]["service_date"] == "2026-03-18", r)
@@ -39,5 +39,12 @@ found = gw.call("get_review_task", caller_user_id="u-ana", claim_id="C-1048", id
 check("get_review_task finds it", found.get("found") is True and found.get("task_id") == a.get("task_id"), found)
 check("replayed create returns the same task once", a.get("created") is True and b.get("created") is False
       and a.get("task_id") == b.get("task_id"), {"first": a, "second": b})
+
+r = gw.call("get_appeal", caller_user_id="u-mei", claim_id="C-1048")
+check("Mei (appeals analyst) gets appeal A-2001 by claim ID", r.get("ok") and r["appeal"]["appeal_id"] == "A-2001", r)
+r = gw.call("get_appeal", caller_user_id="u-ana", claim_id="C-1048")
+check("Ana (claims analyst) is refused the appeal", r == {"ok": False, "error": "not_found_or_not_authorized"}, r)
+r = gw.call("get_appeal", caller_user_id="u-sam", appeal_id="A-2001")
+check("Sam (original decider) is refused the appeal", r == {"ok": False, "error": "not_found_or_not_authorized"}, r)
 
 print(f"\n{sum(results)}/{len(results)} checks passed")

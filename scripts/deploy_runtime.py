@@ -1,8 +1,10 @@
 """Deploy (create or update) the claims intake agent on AgentCore Runtime. Safe to re-run.
 
-    ./scripts/build_agent.sh
-    python scripts/deploy_runtime.py            # upload a new release and create/update the runtime
-    python scripts/deploy_runtime.py --teardown # delete the runtime
+    ./scripts/build_agent.sh intake      && python scripts/deploy_runtime.py --agent intake
+    ./scripts/build_agent.sh appeals     && python scripts/deploy_runtime.py --agent appeals
+    python scripts/deploy_runtime.py --agent appeals --teardown
+
+The same template deploys every agent; only the package and the runtime name differ.
 
 Each deploy uploads the package under a new, timestamped S3 key, so every release is traceable
 and you can redeploy an older key to roll back.
@@ -22,8 +24,20 @@ import boto3
 
 ROOT = Path(__file__).resolve().parents[1]
 REGION = "ca-central-1"
-PACKAGE = ROOT / "build" / "agent_runtime.zip"
-STATE = ROOT / ".state" / "runtime.json"
+ENV = "dev"
+
+
+def package_for(agent: str) -> Path:
+    return ROOT / "build" / f"agent_runtime_{agent}.zip"
+
+
+def state_for(agent: str) -> Path:
+    # intake keeps the original file name so earlier scripts and notes still work
+    return ROOT / ".state" / ("runtime.json" if agent == "intake" else f"runtime_{agent}.json")
+
+
+def runtime_name(agent: str) -> str:
+    return f"claims_{agent}_{ENV}"          # claims_intake_dev, claims_appeals_dev
 
 
 def tf(name: str) -> str:
@@ -58,15 +72,16 @@ def wait_ready(cp, runtime_id: str, timeout: int = 600) -> dict:
 
 
 def deploy(cp, s3, args) -> None:
+    PACKAGE, STATE, name = package_for(args.agent), state_for(args.agent), runtime_name(args.agent)
     if not PACKAGE.exists():
-        sys.exit("build the package first: ./scripts/build_agent.sh")
-    bucket, role_arn, name = tf("agent_code_bucket"), tf("agent_role_arn"), tf("agent_runtime_name")
+        sys.exit(f"build the package first: ./scripts/build_agent.sh {args.agent}")
+    bucket, role_arn = tf("agent_code_bucket"), tf("agent_role_arn")
     gateway = json.loads((ROOT / ".state" / "gateway.json").read_text())
     guardrail_state = ROOT / ".state" / "guardrail.json"
     guard = json.loads(guardrail_state.read_text()) if guardrail_state.exists() else {}
 
     digest = hashlib.sha256(PACKAGE.read_bytes()).hexdigest()[:12]
-    key = f"claims_intake/{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}-{digest}.zip"
+    key = f"claims_{args.agent}/{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}-{digest}.zip"
     print(f"uploading {PACKAGE.name} ({PACKAGE.stat().st_size // 1_000_000} MB) to s3://{bucket}/{key}")
     s3.upload_file(str(PACKAGE), bucket, key)
 
@@ -84,9 +99,11 @@ def deploy(cp, s3, args) -> None:
             "GATEWAY_URL": gateway["gateway_url"],
             "GATEWAY_TARGET": gateway["target_name"],
             "RELEASE_KEY": key,           # lets every log line be tied to a release
+            # Tracing must never record prompt or completion text (found by scripts/scan_cloud_logs.py).
+            "OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT": "false",
             **({"GUARDRAIL_ID": guard["guardrail_id"], "GUARDRAIL_VERSION": guard["guardrail_version"]} if guard else {}),
         },
-        description=f"Claims intake agent; release {key}",
+        description=f"Claims {args.agent} agent; release {key}",
     )
     existing = find_runtime(cp, name)
     if existing:
@@ -99,9 +116,10 @@ def deploy(cp, s3, args) -> None:
                                              tags={"project": "claims-agent-platform", "environment": "dev"},
                                              **config)["agentRuntimeId"]
     r = wait_ready(cp, runtime_id)
-    info = {"runtime_arn": r["agentRuntimeArn"], "runtime_id": runtime_id,
+    info = {"agent": args.agent, "runtime_arn": r["agentRuntimeArn"], "runtime_id": runtime_id,
             "version": r.get("agentRuntimeVersion"), "release_key": key, "region": REGION,
             "guardrail": f"{guard['guardrail_id']}:v{guard['guardrail_version']}" if guard else "disabled"}
+    STATE.parent.mkdir(exist_ok=True)
     STATE.write_text(json.dumps(info, indent=2))
     print(json.dumps(info, indent=2))
 
@@ -112,8 +130,9 @@ def deploy(cp, s3, args) -> None:
                             "model_id": args.model_id, "kb_id": args.kb_id}) + "\n")
 
 
-def teardown(cp) -> None:
-    r = find_runtime(cp, tf("agent_runtime_name"))
+def teardown(cp, agent: str) -> None:
+    STATE = state_for(agent)
+    r = find_runtime(cp, runtime_name(agent))
     if not r:
         print("no runtime to delete")
         return
@@ -124,13 +143,14 @@ def teardown(cp) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--agent", choices=["intake", "appeals"], default="intake")
     ap.add_argument("--teardown", action="store_true")
     ap.add_argument("--kb-id", default="WQ7SPLEP03")
     ap.add_argument("--model-id", default="us.anthropic.claude-sonnet-4-6")
     args = ap.parse_args()
     session = boto3.Session(region_name=REGION)
     cp = session.client("bedrock-agentcore-control")
-    teardown(cp) if args.teardown else deploy(cp, session.client("s3"), args)
+    teardown(cp, args.agent) if args.teardown else deploy(cp, session.client("s3"), args)
 
 
 if __name__ == "__main__":

@@ -3,6 +3,8 @@
     python scripts/invoke_runtime.py --user u-ana --request-id rt-demo-1 \
         --request "Review claim C-1048 under plan B-21 using the service date."
     python scripts/invoke_runtime.py ... --replay     # send the same request twice
+    python scripts/invoke_runtime.py --agent appeals --user u-mei \
+        --request "Compare the original decision for C-1048 with the new documentation."
 """
 from __future__ import annotations
 
@@ -38,7 +40,11 @@ def show(label: str, out: dict, ms: float) -> None:
         print(f"task: {json.dumps(out['task'])}")
     d = out.get("draft") or {}
     if d:
-        print(f"version: {d.get('applicable_policy_version')}  direction: {d.get('recommendation_direction')}")
+        print(f"version: {d.get('applicable_policy_version')}  "
+              f"direction: {d.get('recommendation_direction') or d.get('recommendation')}")
+        if d.get("original_decision_review"):
+            r = d["original_decision_review"]
+            print(f"original decision cited: {r.get('cited_section')}  applies: {r.get('cited_version_applies')}")
         print(f"citations: {sorted({f['citation'] for f in d.get('findings', [])})}")
         print(f"missing: {d.get('missing_documents')}  flags: {d.get('flags')}")
     for t in out.get("trace", []):
@@ -49,13 +55,15 @@ def show(label: str, out: dict, ms: float) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--agent", choices=["intake", "appeals"], default="intake")
     ap.add_argument("--user", required=True)
     ap.add_argument("--request", required=True)
     ap.add_argument("--request-id", default=None)
     ap.add_argument("--replay", action="store_true", help="send the same request a second time")
     args = ap.parse_args()
 
-    info = json.loads((ROOT / ".state" / "runtime.json").read_text())
+    state = ROOT / ".state" / ("runtime.json" if args.agent == "intake" else f"runtime_{args.agent}.json")
+    info = json.loads(state.read_text())
     client = boto3.Session(region_name=info["region"]).client("bedrock-agentcore")
     payload = {"user_id": args.user, "request": args.request, "request_id": args.request_id or uuid.uuid4().hex}
     print(f"runtime: {info['runtime_arn']}\nrelease: {info['release_key']}")

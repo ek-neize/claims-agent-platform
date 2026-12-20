@@ -1,0 +1,21 @@
+{
+  "scanned_at": "2026-12-20T03:10:25+00:00",
+  "window": "10 min",
+  "log_groups": [
+    "/aws/lambda/claims-agent-dev-tools",
+    "aws/spans",
+    "/aws/bedrock-agentcore/runtimes/claims_appeals_dev-GA3j4YBAyY-DEFAULT",
+    "/aws/bedrock-agentcore/runtimes/claims_intake_dev-5W79AJAvkR-DEFAULT"
+  ],
+  "summary": {
+    "sensitive_identifier | /aws/lambda/claims-agent-dev-tools": 0,
+    "sensitive_identifier | aws/spans": 0,
+    "sensitive_identifier | /aws/bedrock-agentcore/runtimes/claims_appeals_dev-GA3j4YBAyY-DEFAULT": 0,
+    "sensitive_identifier | /aws/bedrock-agentcore/runtimes/claims_intake_dev-5W79AJAvkR-DEFAULT": 0,
+    "case_text | /aws/lambda/claims-agent-dev-tools": 0,
+    "case_text | aws/spans": 0,
+    "case_text | /aws/bedrock-agentcore/runtimes/claims_appeals_dev-GA3j4YBAyY-DEFAULT": 0,
+    "case_text | /aws/bedrock-agentcore/runtimes/claims_intake_dev-5W79AJAvkR-DEFAULT": 0
+  },
+  "findings": []
+}
