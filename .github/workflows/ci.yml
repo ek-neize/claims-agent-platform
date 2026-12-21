@@ -1,0 +1,57 @@
+# Lesson 6A: every pull request and every push to main runs the tests, and proves the
+# GitHub -> AWS sign-in works without stored keys and cannot read claim data.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read          # default for every job: read the code, nothing else
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  AWS_REGION: ca-central-1
+  # Not a secret: the trust policy on this role is what decides who may use it.
+  CI_ROLE_ARN: arn:aws:iam::565393061818:role/claims-agent-dev-github-ci
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Unit and contract tests (no AWS, no model calls)
+        run: python -m pytest -q
+
+  aws-sign-in:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write     # lets this job ask GitHub for the OIDC token
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ env.CI_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: ci-${{ github.run_id }}
+      - name: Who am I?
+        run: aws sts get-caller-identity --query Arn --output text
+      - name: Least privilege - claim data must be unreadable
+        run: |
+          if out=$(aws dynamodb scan --table-name claims-agent-dev-cases --max-items 1 2>&1); then
+            echo "::error::CI role can read claim data"; exit 1
+          fi
+          echo "$out" | grep -q "AccessDenied" || { echo "::error::unexpected error: $out"; exit 1; }
+          echo "denied as expected"
