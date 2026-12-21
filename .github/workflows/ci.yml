@@ -1,6 +1,7 @@
 # Lesson 6A: tests on every pull request and push to main; proves GitHub -> AWS sign-in works
 # without stored keys and cannot read claim data.
 # Lesson 6B: reproducible Lambda build + terraform plan, so every change shows its effect on AWS.
+# Lesson 7A: logs show resource names and actions only (logs are public once the repo is).
 name: ci
 
 on:
@@ -100,7 +101,8 @@ jobs:
           terraform plan -input=false -no-color -lock-timeout=120s -detailed-exitcode -out=tfplan > plan.txt 2>&1
           code=$?
           set -e
-          cat plan.txt
+          # Public repo = public logs: print WHICH resources change, never their attribute values.
+          grep -E "^  # |^Plan:|No changes|^Error|^│ Error" plan.txt || true
           {
             echo "### terraform plan"
             echo "Lambda build sha256: \`${LAMBDA_HASH}\`"
