@@ -1,0 +1,91 @@
+{
+  "race": {
+    "at": "2026-12-21T15:25:46+00:00",
+    "claim": "C-1001",
+    "rounds": [
+      {
+        "round": 1,
+        "n": 20,
+        "answered": 20,
+        "created": 1,
+        "distinct_task_ids": 1,
+        "pass": true
+      },
+      {
+        "round": 2,
+        "n": 20,
+        "answered": 20,
+        "created": 1,
+        "distinct_task_ids": 1,
+        "pass": true
+      },
+      {
+        "round": 3,
+        "n": 20,
+        "answered": 20,
+        "created": 1,
+        "distinct_task_ids": 1,
+        "pass": true
+      }
+    ],
+    "pass": true
+  },
+  "agent": {
+    "at": "2026-12-21T15:27:32+00:00",
+    "levels": [
+      {
+        "concurrency": 1,
+        "n": 8,
+        "ok": 8,
+        "errors": 0,
+        "error_types": [],
+        "p50_full_ms": 8969,
+        "max_full_ms": 10835,
+        "p95_full_ms": 10835,
+        "p50_refused_ms": 2028,
+        "req_per_min": 8.0,
+        "tokens_in": 14850,
+        "tokens_out": 3871,
+        "full_runs": 6
+      },
+      {
+        "concurrency": 4,
+        "n": 8,
+        "ok": 8,
+        "errors": 0,
+        "error_types": [],
+        "p50_full_ms": 8847,
+        "max_full_ms": 9192,
+        "p95_full_ms": 9192,
+        "p50_refused_ms": 1980,
+        "req_per_min": 26.6,
+        "tokens_in": 14850,
+        "tokens_out": 3861,
+        "full_runs": 6
+      },
+      {
+        "concurrency": 8,
+        "n": 8,
+        "ok": 8,
+        "errors": 0,
+        "error_types": [],
+        "p50_full_ms": 8809,
+        "max_full_ms": 9176,
+        "p95_full_ms": 9176,
+        "p50_refused_ms": 2068,
+        "req_per_min": 52.3,
+        "tokens_in": 14850,
+        "tokens_out": 3992,
+        "full_runs": 6
+      }
+    ],
+    "tokens_in": 44550,
+    "tokens_out": 11724,
+    "full_runs": 18,
+    "est_model_cost_usd": 0.3405,
+    "price_per_1m": [
+      3.3,
+      16.5
+    ]
+  }
+}

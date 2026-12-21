@@ -117,3 +117,14 @@ Our own audit events only ever held IDs and outcomes; this came from the platfor
   rule for appeals or a dedicated smoke appeal).
 - Releases run from the laptop. Moving them to CI needs the ARM64 agent build in CI and Bedrock invoke rights for the
   deploy role's release job.
+
+## Lesson 6C-3 (done): load tests against the deployed system
+- Race: 3 rounds x 20 simultaneous creates for one claim (real Lambda + DynamoDB): 60/60 answered, exactly 1 task
+  per round. Cold-start round p50 1.5 s, warm ~0.2 s. Synthetic tasks deleted (results/data_fixes.jsonl).
+- Agent (live endpoint), 8 requests per level: concurrency 1/4/8 -> p50 ~8.9 s flat, 8 -> 52 req/min, 0 errors,
+  0 throttles. ~2,475 in + 651 out tokens per full run, ~$0.019 model cost (third-party price estimate).
+
+## Open
+- Breaking point not found: next test is to step concurrency up until throttling, then read the Bedrock quota
+  that limits it.
+- Cost estimate excludes guardrail, KB, Runtime and Lambda; confirm against the AWS bill / Cost Explorer.
