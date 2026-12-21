@@ -1,5 +1,6 @@
-# Lesson 6A: every pull request and every push to main runs the tests, and proves the
-# GitHub -> AWS sign-in works without stored keys and cannot read claim data.
+# Lesson 6A: tests on every pull request and push to main; proves GitHub -> AWS sign-in works
+# without stored keys and cannot read claim data.
+# Lesson 6B: reproducible Lambda build + terraform plan, so every change shows its effect on AWS.
 name: ci
 
 on:
@@ -55,3 +56,63 @@ jobs:
           fi
           echo "$out" | grep -q "AccessDenied" || { echo "::error::unexpected error: $out"; exit 1; }
           echo "denied as expected"
+
+  terraform-plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install uv
+        run: python -m pip install uv
+      - name: Build the tools Lambda twice - must be byte-identical
+        run: |
+          ./scripts/build_lambda.sh | tee build1.txt
+          ./scripts/build_lambda.sh | tee build2.txt
+          a=$(grep -o 'sha256=[0-9a-f]*' build1.txt); b=$(grep -o 'sha256=[0-9a-f]*' build2.txt)
+          [ "$a" = "$b" ] || { echo "::error::Lambda build is not reproducible ($a vs $b)"; exit 1; }
+          echo "LAMBDA_HASH=${a#sha256=}" >> "$GITHUB_ENV"
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.3"     # same as the laptop: state written by one must be readable by the other
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ env.CI_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: plan-${{ github.run_id }}
+      - name: terraform fmt / init / validate
+        working-directory: infra/terraform
+        run: |
+          terraform fmt -check -recursive -diff
+          terraform init -input=false
+          terraform validate -no-color
+      - name: terraform plan
+        id: plan
+        working-directory: infra/terraform
+        run: |
+          set +e
+          terraform plan -input=false -no-color -lock-timeout=120s -detailed-exitcode -out=tfplan > plan.txt 2>&1
+          code=$?
+          set -e
+          cat plan.txt
+          {
+            echo "### terraform plan"
+            echo "Lambda build sha256: \`${LAMBDA_HASH}\`"
+            echo ""
+            echo '```'
+            grep -E "^Plan:|No changes|will be (created|updated|destroyed|replaced)|must be replaced" plan.txt || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$code" = "1" ]; then echo "::error::terraform plan failed"; exit 1; fi
+          if [ "$code" = "2" ] && [ "${{ github.event_name }}" = "push" ]; then
+            echo "::warning::main differs from AWS: a merged change has not been applied yet, or AWS was changed by hand"
+          fi
+          if grep -qE "must be replaced|will be destroyed" plan.txt; then
+            echo "::warning::this plan DESTROYS or REPLACES resources - read it before merging"
+          fi

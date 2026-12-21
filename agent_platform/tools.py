@@ -127,11 +127,20 @@ def create_review_task(caller: Caller, claim_id: str, draft: dict, idempotency_k
         "fingerprint": _fingerprint(claim_id, clean),
         "draft": clean,
     }
-    stored, created = store.put_if_absent(idempotency_key, task)
-    if not created and stored["fingerprint"] != task["fingerprint"]:
+    # One open review task per claim (Lesson 6B): a new request for a claim that already has an
+    # open task gets that task back instead of creating a duplicate for another reviewer.
+    if hasattr(store, "put_claim_task"):
+        stored, created, reason = store.put_claim_task(idempotency_key, task)
+    else:  # stores without the per-claim lock (test doubles)
+        stored, created = store.put_if_absent(idempotency_key, task)
+        reason = "created" if created else "replay"
+    if reason == "replay" and stored["fingerprint"] != task["fingerprint"]:
         # Same key, different content: a bug or a misuse. Refuse rather than overwrite.
         return {"ok": False, "error": "idempotency_conflict", "task_id": stored["task_id"]}
-    return {"ok": True, "task_id": stored["task_id"], "created": created, "status": stored["status"]}
+    result = {"ok": True, "task_id": stored["task_id"], "created": created, "status": stored.get("status", "pending_review")}
+    if reason == "open_task_exists":
+        result["existing_open_task"] = True  # this run's draft was not stored; the reviewer works the first one
+    return result
 
 
 def get_review_task(caller: Caller, claim_id: str, idempotency_key: str, store=None, repo=None) -> dict:
