@@ -29,12 +29,16 @@ resource "aws_iam_role" "github_ci" {
       Principal = { Federated = data.aws_iam_openid_connect_provider.github.arn }
       Action    = "sts:AssumeRoleWithWebIdentity"
       Condition = {
-        StringEquals = { "${local.oidc_host}:aud" = "sts.amazonaws.com" }
-        # only this repository, and only pull requests or the main branch
-        StringLike = { "${local.oidc_host}:sub" = [
-          "repo:${local.github_repo}:pull_request",
-          "repo:${local.github_repo}:ref:refs/heads/main",
-        ] }
+        # Only this repository (by its immutable GitHub IDs), and only pull requests or main.
+        # Repos created after 2026-07-15 get this "owner@id/repo@id" subject format; the IDs are
+        # never reused, so a deleted-and-recreated account or repo with the same name cannot match.
+        StringEquals = {
+          "${local.oidc_host}:aud" = "sts.amazonaws.com"
+          "${local.oidc_host}:sub" = [
+            "repo:ek-neize@103965253/claims-agent-platform@1488812118:pull_request",
+            "repo:ek-neize@103965253/claims-agent-platform@1488812118:ref:refs/heads/main",
+          ]
+        }
       }
     }]
   })
