@@ -18,8 +18,9 @@ data "aws_iam_policy_document" "lambda_assume" {
 }
 
 resource "aws_iam_role" "tools_lambda" {
-  name               = "${local.prefix}-tools-lambda"
-  assume_role_policy = data.aws_iam_policy_document.lambda_assume.json
+  name                 = "${local.prefix}-tools-lambda"
+  permissions_boundary = aws_iam_policy.workload_boundary.arn
+  assume_role_policy   = data.aws_iam_policy_document.lambda_assume.json
 }
 
 # Least privilege: read cases and users; read and conditionally write review tasks. Nothing else.
