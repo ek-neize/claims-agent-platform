@@ -103,3 +103,17 @@ Our own audit events only ever held IDs and outcomes; this came from the platfor
   make public in Lesson 7, then require tests + aws-sign-in + terraform-plan.
 - Concurrency of the per-claim lock is untested against real DynamoDB (moto is not thread-safe): 6C load test.
 - The lock is never released: there is no "review completed" flow yet. Closing a task must delete open#<claim>.
+
+## Lesson 6C-2 (done): gated agent releases
+- Users call the pinned `live` endpoint; DEFAULT holds the candidate. scripts/release.py: gate 1 = golden-set eval
+  (23/23), gate 2 = smoke on the deployed candidate, then promote. Record: results/promotions.jsonl.
+- Drill 1: wrong KB ID -> candidate v5 rejected by gate 2 (AccessDeniedException); live never changed.
+- Drill 2: bad v5 forced live -> smoke failed -> rollback to v6 verified in 275 s (endpoint switch ~245 s + smoke ~30 s).
+  Rollback is cheap to trigger but not instant.
+
+## Open
+- Recovery time ~4.6 min. If too slow: keep a warm standby endpoint on the previous version and switch callers.
+- Appeals agent has no `live` endpoint or smoke gate yet (smoke cases would create appeal tasks; needs a one-open-task
+  rule for appeals or a dedicated smoke appeal).
+- Releases run from the laptop. Moving them to CI needs the ARM64 agent build in CI and Bedrock invoke rights for the
+  deploy role's release job.

@@ -19,10 +19,11 @@ import boto3
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def invoke(client, arn: str, payload: dict) -> tuple[dict, float]:
+def invoke(client, arn: str, payload: dict, qualifier: str = "DEFAULT") -> tuple[dict, float]:
     t0 = time.perf_counter()
     resp = client.invoke_agent_runtime(
         agentRuntimeArn=arn,
+        qualifier=qualifier,
         runtimeSessionId=f"session-{uuid.uuid4().hex}{uuid.uuid4().hex[:8]}",  # must be 33+ characters
         contentType="application/json",
         accept="application/json",
@@ -59,6 +60,7 @@ def main() -> None:
     ap.add_argument("--user", required=True)
     ap.add_argument("--request", required=True)
     ap.add_argument("--request-id", default=None)
+    ap.add_argument("--endpoint", default=None, help="live (what users call; default for intake) or DEFAULT (newest candidate)")
     ap.add_argument("--replay", action="store_true", help="send the same request a second time")
     args = ap.parse_args()
 
@@ -67,10 +69,12 @@ def main() -> None:
     client = boto3.Session(region_name=info["region"]).client("bedrock-agentcore")
     payload = {"user_id": args.user, "request": args.request, "request_id": args.request_id or uuid.uuid4().hex}
     print(f"runtime: {info['runtime_arn']}\nrelease: {info['release_key']}")
-    out, ms = invoke(client, info["runtime_arn"], payload)
+    qualifier = args.endpoint or ("live" if args.agent == "intake" else "DEFAULT")
+    print(f"endpoint: {qualifier}")
+    out, ms = invoke(client, info["runtime_arn"], payload, qualifier)
     show("first call", out, ms)
     if args.replay:
-        out2, ms2 = invoke(client, info["runtime_arn"], payload)
+        out2, ms2 = invoke(client, info["runtime_arn"], payload, qualifier)
         show("replay", out2, ms2)
         same = (out.get("task") or {}).get("task_id") == (out2.get("task") or {}).get("task_id")
         print(f"\nsame task on replay: {same}")
