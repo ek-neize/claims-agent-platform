@@ -128,3 +128,13 @@ Our own audit events only ever held IDs and outcomes; this came from the platfor
 - Breaking point not found: next test is to step concurrency up until throttling, then read the Bedrock quota
   that limits it.
 - Cost estimate excludes guardrail, KB, Runtime and Lambda; confirm against the AWS bill / Cost Explorer.
+
+## Lesson 7A (done): published safely
+- Full-history scan before going public (scripts/prepublish_check.sh): gitleaks clean, no state/env/key files ever
+  committed, no AWS key patterns. Account ID left in history (not a secret); commit email: noreply going forward,
+  GitHub blocks pushes exposing the private address.
+- Workflow logs show resource names/actions only (public repo = public logs). Fixed a bug in the first version
+  that would have reported a failed apply as green.
+- Repo public; ruleset "main: PR + green CI" active (tests, aws-sign-in, terraform-plan). Verified: a direct push
+  by the owner is rejected (GH013). One empty test commit (f58e7e4) predates the ruleset and proved the gap.
+- Fork PR workflows require approval for all external contributors.
