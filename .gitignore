@@ -17,3 +17,4 @@ usecase.json
 kb_docs/
 __pycache__/
 data/ml/
+results/gitleaks_report.json
