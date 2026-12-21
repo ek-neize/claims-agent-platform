@@ -23,15 +23,15 @@ import numpy as np
 import pandas as pd
 import xgboost as xgb
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_score
+from sklearn.metrics import average_precision_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from ml.features import LABEL, TIME_COLUMN, build_matrix  # noqa: E402
+from ml.metrics import CAP_KEY, CAPACITY, metrics, rule_score  # noqa: E402
 
-CAPACITY = 0.20
 VALID_FROM, TEST_FROM = "2026-09-01", "2026-11-01"
 XGB_PARAMS = dict(objective="binary:logistic", eval_metric="aucpr", max_depth=3, eta=0.05,
                   subsample=0.8, colsample_bytree=0.8, min_child_weight=5, seed=7)
@@ -40,24 +40,6 @@ XGB_PARAMS = dict(objective="binary:logistic", eval_metric="aucpr", max_depth=3,
 def split(df: pd.DataFrame):
     t = df[TIME_COLUMN]
     return df[t < VALID_FROM], df[(t >= VALID_FROM) & (t < TEST_FROM)], df[t >= TEST_FROM]
-
-
-def top_k(y: np.ndarray, score: np.ndarray, frac: float = CAPACITY) -> tuple[float, float]:
-    k = max(1, int(round(len(y) * frac)))
-    idx = np.argsort(-score, kind="stable")[:k]
-    hits = y[idx].sum()
-    return hits / k, hits / max(1, y.sum())
-
-
-def metrics(y, score, is_prob=True) -> dict:
-    p_at, r_at = top_k(y, score)
-    return {
-        "pr_auc": round(float(average_precision_score(y, score)), 3),
-        "roc_auc": round(float(roc_auc_score(y, score)), 3),
-        f"precision@{int(CAPACITY*100)}%": round(float(p_at), 3),
-        f"recall@{int(CAPACITY*100)}%": round(float(r_at), 3),
-        "brier": round(float(brier_score_loss(y, score)), 4) if is_prob else None,
-    }
 
 
 def train_xgb(Xtr, ytr, Xva, yva):
@@ -98,8 +80,7 @@ def main() -> None:
 
     results, scores_va = {}, {}
     # 1. rule baseline: what a supervisor would do without a model
-    rule = lambda X: X["n_missing_required"] * 2 + X["agent_flag_count"] + X["near_policy_change"]  # noqa: E731
-    scores_va["rule"] = rule(Xva).to_numpy()
+    scores_va["rule"] = rule_score(Xva)
     # 2. logistic regression: simple, explainable
     logreg = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000))
     logreg.fit(Xtr, ytr)
@@ -113,20 +94,21 @@ def main() -> None:
         results[name] = {"valid": metrics(yva, s, is_prob=(name != "rule"))}
         print(f"  {name:9s} {results[name]['valid']}")
 
-    best = max(("logistic", "xgboost"), key=lambda n: results[n]["valid"]["pr_auc"])
-    print(f"\nchosen on validation PR-AUC: {best}  (xgboost trees used: {booster.best_iteration + 1})")
+    # selection rule (decided in 5A): precision in the reviewers' capacity, PR-AUC breaks ties
+    best = max(("logistic", "xgboost"), key=lambda n: (results[n]["valid"][CAP_KEY], results[n]["valid"]["pr_auc"]))
+    print(f"\nchosen on validation {CAP_KEY}: {best}  (xgboost trees used: {booster.best_iteration + 1})")
 
     # test set: looked at once, for the chosen model and the baseline only
     s_te = xgb_predict(booster, Xte) if best == "xgboost" else logreg.predict_proba(Xte)[:, 1]
     results[best]["test"] = metrics(yte, s_te)
-    results["rule"]["test"] = metrics(yte, rule(Xte).to_numpy(), is_prob=False)
+    results["rule"]["test"] = metrics(yte, rule_score(Xte), is_prob=False)
     print(f"\nTEST (Nov 2026)")
     print(f"  rule      {results['rule']['test']}")
     print(f"  {best:9s} {results[best]['test']}")
 
     # the test month is small, so ask: how sure are we the model beats the rule?
     rng = np.random.default_rng(0)
-    s_rule = rule(Xte).to_numpy()
+    s_rule = rule_score(Xte)
     diffs = []
     for _ in range(1000):
         i = rng.integers(0, len(yte), len(yte))

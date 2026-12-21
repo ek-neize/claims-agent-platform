@@ -4,7 +4,7 @@
     "test_from": "2026-11-01"
   },
   "capacity": 0.2,
-  "chosen": "logistic",
+  "chosen": "xgboost",
   "xgb_params": {
     "objective": "binary:logistic",
     "eval_metric": "aucpr",
@@ -40,13 +40,6 @@
         "precision@20%": 0.354,
         "recall@20%": 0.442,
         "brier": 0.1197
-      },
-      "test": {
-        "pr_auc": 0.306,
-        "roc_auc": 0.667,
-        "precision@20%": 0.288,
-        "recall@20%": 0.365,
-        "brier": 0.1267
       }
     },
     "xgboost": {
@@ -56,11 +49,18 @@
         "precision@20%": 0.388,
         "recall@20%": 0.486,
         "brier": 0.1198
+      },
+      "test": {
+        "pr_auc": 0.286,
+        "roc_auc": 0.65,
+        "precision@20%": 0.273,
+        "recall@20%": 0.346,
+        "brier": 0.1296
       }
     },
     "test_pr_auc_gain_vs_rule_95ci": [
-      0.009,
-      0.086
+      -0.017,
+      0.07
     ]
   }
 }
