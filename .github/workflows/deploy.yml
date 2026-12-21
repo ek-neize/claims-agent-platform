@@ -88,5 +88,7 @@ jobs:
           {
             echo "### deploy ${GITHUB_SHA::7}"
             echo "changes: ${{ steps.plan.outputs.changes }}"
-            [ -f guard.txt ] && { echo '```'; cat guard.txt; echo '```'; }
+            # `if`, not `[ -f ] && ...`: as the last command, a false test would fail the step
+            # (it did, on the first deploy run with no changes)
+            if [ -f guard.txt ]; then echo '```'; cat guard.txt; echo '```'; fi
           } >> "$GITHUB_STEP_SUMMARY"
