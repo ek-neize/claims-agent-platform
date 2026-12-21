@@ -1,227 +1,198 @@
 # AI-Assisted Claims & Appeals Agent Platform on AWS
 
-Two AI agents on one shared AWS platform, built with fictional data:
+[![ci](https://github.com/ek-neize/claims-agent-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/ek-neize/claims-agent-platform/actions/workflows/ci.yml)
+[![deploy](https://github.com/ek-neize/claims-agent-platform/actions/workflows/deploy.yml/badge.svg)](https://github.com/ek-neize/claims-agent-platform/actions/workflows/deploy.yml)
 
-- **Claims intake agent**: prepares a claim for a claims reviewer. It finds the policy version that applies on the date of service, cites the clauses it relies on, lists missing documents, drafts a recommendation and creates one review task.
-- **Appeals review agent**: compares an original decision with new evidence. It builds a timeline, checks whether the original decision cited the right policy version, surfaces conflicting evidence and routes a recommendation to an **independent** appeals reviewer.
+Two AI agents on one shared AWS platform, from retrieval benchmark to gated production releases:
 
-**Decision boundary:** the agents draft and route. **Only a human reviewer decides.** The system never approves or denies anything.
+- **Claims intake agent**: finds the policy version in force on the date of service, cites the clauses it relies on, lists missing documents, drafts a recommendation and creates one review task.
+- **Appeals review agent**: compares an original decision with new evidence, checks whether the original decision cited the right policy version, and routes to an **independent** reviewer (the original decider is excluded by the tool, not the prompt).
 
-> All plans, members, claims, appeals and documents in this repository are fictional. No real personal or health information is used.
+**Decision boundary:** the agents draft and route. **Only a human decides.** Nothing in the system can approve or deny a claim.
+
+> All plans, members, claims, appeals and documents are fictional. Identifiers such as SINs are test values.
 
 ---
 
-## Results
+## Results at a glance
 
-| | Dev set | Held-out set | Notes |
-|---|---|---|---|
-| **Claims intake agent** (prompt `intake-v2`) | **23/23** | **7/7** | correct policy version 19/19, required citations 19/19, wrong-version citations 0 |
-| **Appeals review agent** (prompt `appeals-v2`) | **7/7** | **3/3** | original decider excluded 6/6, conflicting evidence surfaced, prompt injection flagged |
-| **Retrieval**, deployed Bedrock Knowledge Base | **100% Recall@1** (31 questions) | **8/8** | 0% wrong-policy-version results |
-
-Held-out sets are small (7 and 3 agent cases, 8 retrieval questions) and were run once, after each design was frozen. They show no failures, not proof: for example, the 95% confidence interval for 8/8 is about 63–100%.
-
-### Retrieval: how 13% became 100%
-
-Two versions of the same physiotherapy clause, with opposite rules (12 visits with no referral vs 8 visits with a referral), scored **0.95 cosine similarity**. Physiotherapy vs MRI scored 0.18. **Vector search can't tell policy versions apart**, so the version is chosen in code and retrieval is filtered before ranking.
-
-| Step | Change | Recall@1 | Wrong policy at rank 1 |
-|---|---|---|---|
-| Baseline | fixed 500-character chunks, pure vector search (FAISS) | 13% | 78% |
-| + section chunks | one rule per chunk, each with a stable section ID | 55% | 45% |
-| + pre-filter | code resolves plan + date of service → version, then filters | 97% | 0% |
-| + question-only query | metadata goes to the filter, meaning goes to the query | **100%** | **0%** |
-
-The same design deployed on **Bedrock Knowledge Bases + S3 Vectors** matched the local results exactly, on both dev and held-out. Retrieve latency was p50 269 ms and p95 316 ms. Details are in [`results/RETRIEVAL_SUMMARY.md`](results/RETRIEVAL_SUMMARY.md).
-
-### Bugs found through evaluation
-
-| Finding | Fix | Effect |
+| Area | Result | Evidence |
 |---|---|---|
-| A decision-language guardrail blocked *"a reviewer should make the final decision"*, so a correct deferral was rejected | match decision **statements**, not keywords; retry feedback quotes the exact phrase | intake 22/23 → **23/23** |
-| Appeals drafts were cut off at the output-token limit, failed the schema check and were silently retried | separate token limit per agent; the model's `stop_reason` and schema errors are now in the trace | appeals tokens **−45%**, p50 latency **18.5 s → 9.9 s**, 6/7 → **7/7** |
-| The first Runtime deploy returned HTTP 500: the plan catalogue wasn't packaged | package only that reference file; the entry point returns structured errors instead of a bare 500 | deployed agent works |
-| The tracing library logged prompt text (cloud log scan: 2 matches; 0 identifiers, thanks to guardrail masking) | content capture turned off explicitly on every Runtime; 14-day log retention | scan clean |
+| Claims intake agent | **23/23** dev (guardrail on), **7/7** held-out | `results/intake_eval_*.jsonl` |
+| Appeals agent | **7/7** dev (guardrail on), **3/3** held-out | `results/appeals_eval_*.jsonl` |
+| Retrieval (Bedrock KB + S3 Vectors) | Recall@1 **13% → 100%**, wrong policy version **78% → 0%** | `results/RETRIEVAL_SUMMARY.md` |
+| Security tests (real guardrail) | **6/6**; 5/5 identifiers masked before the model; an injection the regex missed was caught | `results/security_tests.json` |
+| Logs | a real leak found (tracing captured prompt text) and fixed; cloud log scan **clean** | `docs/improvements.md` |
+| Rework-score model (SageMaker) | v1 **rejected** for training/serving skew; v2 approved as a **pilot** with its thin margin recorded | `results/ml/` |
+| One open task per claim | 9 duplicate tasks found in the live queue → transactional lock; **60/60** concurrent requests, exactly one task per round | `results/load_test.json` |
+| Releases | eval gate + smoke gate; a bad config release rejected; rollback drill **275 s** to verified | `results/promotions.jsonl` |
+| Load (deployed agent) | concurrency 1 → 8: p50 **~8.9 s flat**, **52 req/min**, 0 errors, 0 throttles | `results/load_test.json` |
+| Cost | **≈ $0.019** model cost per claim (2,475 in + 651 out tokens, measured) | `results/load_test.json` |
+
+Held-out sets are small and were run once, after each design was frozen: they show no failures, not proof (the 95% interval for 7/7 is roughly 59–100%).
+
 ---
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    A[Analyst] -->|invoke, IAM| RT
+    U[Analyst / reviewer] -->|invoke, IAM| LIVE
 
-    subgraph Canada["ca-central-1"]
-        RT["AgentCore Runtime<br/>LangGraph workflow"]
-        KB[("Bedrock Knowledge Base<br/>S3 Vectors · Titan V2")]
-        GW["AgentCore Gateway<br/>MCP · AWS_IAM auth"]
-        L["Lambda tools<br/>authorization at the tool"]
-        DB[("DynamoDB<br/>cases · users · review tasks")]
-        CW["CloudWatch<br/>traces · audit logs"]
+    subgraph CA["ca-central-1"]
+        LIVE["Runtime endpoint 'live'<br/>(pinned version)"] --> RT["AgentCore Runtime<br/>LangGraph workflow"]
+        RT -->|in + out| GR["Bedrock Guardrails<br/>PII masking, prompt attack"]
+        RT -->|Retrieve, pre-filtered| KB[("Knowledge Base<br/>S3 Vectors · Titan V2")]
+        RT -->|tool calls, SigV4| GW["AgentCore Gateway<br/>MCP · IAM"]
+        GW --> L["Lambda tools<br/>authorization at the tool"]
+        L --> DB[("DynamoDB<br/>cases · users · tasks · appeals")]
+        SM["SageMaker Pipeline<br/>train · evaluate · gate · register"] --> BT["Batch Transform"]
+        BT -->|rework score, queue order only| DB
+        RT -.-> CW["CloudWatch<br/>traces · audit logs"]
     end
 
-    LLM["Claude Sonnet 4.6<br/>Bedrock, US inference profile"]
-
-    RT -->|Retrieve, pre-filtered by plan + version| KB
+    LLM["Claude Sonnet 4.6<br/>(US inference profile)"]
     RT -->|Converse, structured output| LLM
-    RT -->|tool calls, SigV4| GW
-    GW --> L --> DB
-    DB -->|one review task per request| H[Human reviewer]
-    RT -.-> CW
-    L -.-> CW
+    DB --> H[Human reviewer]
+
+    GH["GitHub Actions"] -->|OIDC, main only| TF["Terraform<br/>(S3 remote state)"]
+    TF -.-> CA
 ```
 
-### The claims intake workflow: six explicit steps, one model call
+### The intake workflow: explicit steps, one model call
 
 ```
-load_case ──► resolve_policy ──► retrieve ──► draft ──► validate ──► create_task
-   │               │                            ▲          │
-   ▼               ▼                            └─ retry ──┘ (once)
-no_access       escalate ◄──────────────────────────────────┘
+load_case ─► guard_input ─► resolve_policy ─► retrieve ─► draft ─► validate ─► guard_output ─► create_task
+    │                            │                          ▲         │
+ no_access                   escalate ◄─────────────────────┴─ retry ─┘ (once)
 ```
 
-| Step | Done by | What it guarantees |
+| Step | Done by | Guarantee |
 |---|---|---|
-| `load_case` | code + Gateway tool | the caller only sees claims in their queue; "not found" and "not allowed" look identical; a replayed request returns the existing task **without calling the model** |
-| `resolve_policy` | code | the version comes from the **date of service**; a missing or ambiguous date **escalates instead of guessing** |
-| `retrieve` | Knowledge Base | search is **always** filtered to the resolved plan and version |
-| `draft` | **Claude** | the only model step; the output is forced into a schema |
-| `validate` | code | every citation must have been retrieved **and** come from the right version; no decision statements |
-| `create_task` | Gateway tool | idempotent: a DynamoDB conditional write creates **exactly one** task per request |
+| `load_case` | code + Gateway tool | scope checked by the tool; "not found" and "not allowed" look identical; a replay returns the existing task **without a model call** |
+| `guard_input` | Bedrock Guardrails | identifiers masked **before** the model sees them; prompt attacks flagged; fails closed |
+| `resolve_policy` | code | version from the **date of service**; missing date → **escalate, never guess** |
+| `retrieve` | Knowledge Base | always filtered to the resolved plan and version |
+| `draft` | **Claude** | the only model step; output forced into a schema |
+| `validate` | code | every citation retrieved **and** from the right version; no decision statements |
+| `guard_output` | Bedrock Guardrails | PII and harmful content blocked on the way out |
+| `create_task` | Gateway tool | one task per request (conditional write) **and** one open task per claim (transaction) |
 
-The appeals agent uses the same structure. Code builds the timeline, checks the appeal deadline and detects a citation to the wrong version. The model does the comparison. The tool routes the result to an `appeals_reviewer` and sets `excluded_reviewers` to the original decider.
+The appeals agent reuses the same platform (`agent_platform/`): tools, retrieval, schemas, guardrail, tracing, evaluation and deployment.
 
-### One trace through the deployed system
-
-![CloudWatch trace: Runtime → LangGraph → Gateway tool calls → Knowledge Base → Claude → review task](docs/images/trace-intake-c1048.png)
-
-The whole request took 7.5 s. Claude was 4.4 s of that (58%) and retrieval was about 0.9 s. The first Gateway call included a Lambda cold start. A replayed request returned the same task in **269 ms** of agent time, with no model call.
+![CloudWatch trace of one request: Runtime → LangGraph → Gateway → Knowledge Base → Claude → review task](docs/images/trace-intake-c1048.png)
 
 ---
 
-## Platform reuse
+## What went wrong, and what it taught me
 
-Both agents import the same building blocks from [`agent_platform/`](agent_platform):
+The most useful part of the project. Every row was found by a test, a scan or a drill, not by inspection.
 
-| Shared component | File |
-|---|---|
-| Tools with authorization, argument validation and idempotency | `tools.py`, `repository.py` |
-| Local and Gateway toolsets (same contract) | `toolsets.py`, `gateway_client.py` |
-| Date-of-service version resolver | `policy.py` |
-| Pre-filtered Knowledge Base retriever | `retrieval.py` |
-| Structured output from Claude on Bedrock | `llm.py` |
-| Output schemas and citation validator | `schemas.py`, `validation.py` |
-| Evaluation runner (infrastructure errors reported separately from failures) | `evaluation.py` |
-| Lambda tool entry point with structured audit logging | `lambda_handler.py` |
+| Finding | How it was found | Fix |
+|---|---|---|
+| Two versions of a clause with opposite rules scored **0.95** cosine similarity | retrieval benchmark | version resolved in code, retrieval pre-filtered (13% → 100%) |
+| Guardrail blocked a correct deferral ("a reviewer should make the final decision") | evaluation | match decision *statements*, not keywords (22/23 → 23/23) |
+| Appeals drafts silently truncated at the token limit | evaluation + `stop_reason` | per-agent limit: tokens −45%, p50 18.5 s → 9.9 s |
+| Tracing library logged prompt text to CloudWatch | cloud log scan | content capture off on every Runtime; 14-day retention |
+| Rework model v1 trained on fields production never records | building the scorer | serving contract + feature fingerprint; v1 rejected |
+| Nine review tasks for one claim | the live queue | transactional per-claim lock; 12 duplicates superseded, not deleted |
+| A "passing" concurrency test had silently lost a crashed thread | reading the warnings | real-DynamoDB race test that records every request |
+| Every plan showed a fake Lambda change (non-reproducible zip) | CI vs laptop hashes | locked deps, fixed metadata, uncompressed Python-built zip |
+| GitHub's OIDC subject changed format for new repos | CI sign-in failure | trust pinned to immutable owner/repo IDs |
+| Rollback assumed to take seconds; it took **275 s** | rollback drill | measured and documented; warm standby is the next option |
 
-The appeals agent added an appeal tool family, an `AppealDraft` schema, a comparison prompt and independent-reviewer routing. A fix to the shared LLM client was re-verified against both agents' evaluation sets.
+Full log with before/after numbers: [`docs/improvements.md`](docs/improvements.md).
 
 ---
 
-## Responsible AI and security controls
+## Delivery and operations
 
-| Control | Where it's enforced |
+| Control | How |
 |---|---|
-| Humans make every decision | schema has no "approved/denied" option; validator blocks decision statements |
-| Authorization and scope | in the tools, from the user directory; never in the prompt and never from model output |
-| No ID probing | identical response for missing and unauthorized records |
+| No stored cloud keys | GitHub OIDC; CI role read-only with explicit denies on claim data, models and logs |
+| Protected `main` | ruleset: PR + `tests`, `aws-sign-in`, `terraform-plan`; no bypass (a direct owner push was rejected) |
+| Plans on every PR | reproducible Lambda build (laptop and CI hashes identical); logs show resource names only |
+| Deploy from CI | `main`-only deploy role; **permissions boundary** stops the pipeline minting powerful roles; plan guard blocks destroy/replace and identity changes |
+| Agent releases | users call `live`; candidates land on `DEFAULT`; promote only after golden-set eval + smoke tests on the deployed candidate |
+| Traceability | CloudTrail shows production changes by `deploy-<run id>`; releases and promotions logged in `results/` |
+
+## Responsible AI and security
+
+| Control | Enforced in |
+|---|---|
+| Humans decide | schema has no approve/deny option; validator blocks decision statements |
+| Authorization and scope | the tools, from the user directory; never the prompt, never model output |
 | Correct policy version | resolved in code; retrieval hard-filtered; citations validated |
-| Prompt injection in documents | documents labelled untrusted; embedded instructions detected in code and flagged |
+| PII | masked by the guardrail before the model; never in logs (verified by scan) |
+| Prompt injection | documents marked untrusted; guardrail detection plus code checks |
 | Appeal independence | the tool excludes the original decider |
-| Idempotency | request-derived keys; DynamoDB conditional write; replay check before the model call |
-| Least privilege | the agent role may call one model profile, one Knowledge Base and one Gateway; the Lambda role may read two tables and write one |
-| Logs without case content | audit events record IDs, outcomes and timings only |
-
-**Known demo shortcut:** the Runtime authenticates the invoker with IAM, and the user ID travels in the request. In production, Runtime's JWT authorizer would provide a verified user. Role and queues are always looked up by the tools.
-
----
+| ML score | queue **order** only (ADR-0003); unscorable cases go first; falls back to arrival order |
 
 ## Data residency (ca-central-1)
 
-| Component | Where data is processed |
-|---|---|
-| Policies, vectors, retrieval (S3, S3 Vectors, Bedrock KB) | ca-central-1 ✅ |
-| Embeddings (Titan Text Embeddings V2, on demand) | ca-central-1 ✅ |
-| Agent runtime, Gateway, Lambda, DynamoDB | ca-central-1 ✅ |
-| Claude (drafting) | **US Regions**: a Canada inference profile exists only for newer models this account isn't yet eligible for |
-| IAM Identity Center | us-east-1 (workforce login metadata only) |
-
-Each row was verified against the AWS APIs, not assumed. See [`docs/region-matrix.md`](docs/region-matrix.md). The model is a configuration value, so moving to a Canada profile means changing one setting and re-running the evaluation.
+Everything runs in ca-central-1 except the model: Claude Sonnet 4.6 runs through a **US** inference profile, because the Canada profile only covers newer models this account isn't eligible for yet. IAM Identity Center sign-in metadata is in us-east-1. Details: [`docs/region-matrix.md`](docs/region-matrix.md).
 
 ---
-
-## Cost (measured)
-
-| Item | Approximate cost |
-|---|---|
-| Claims intake draft | about 2,500 tokens, **≈ $0.015 per case** |
-| Appeals draft | about 4,700 tokens, **≈ $0.03 per case** |
-| Full intake evaluation (23 cases) | ≈ $0.33 |
-| Infrastructure at demo scale | pennies: DynamoDB on demand, Lambda, S3 Vectors; no idle-cost services |
-
----
-
-## Repository layout
-
-```
-agent_platform/      shared platform used by both agents
-agents/
-  claims_intake/     graph, prompts, CLI, evaluation, Runtime entry point
-  appeals_review/    graph, prompts, CLI, evaluation
-retrieval/           FAISS and Knowledge Base benchmarks
-data/                fictional plans, policy versions, claims, appeals, documents
-eval/                dev and held-out cases (the answer key is never sent to the agent)
-infra/terraform/     DynamoDB, Lambda, IAM roles, S3 (all ca-central-1)
-scripts/             data generation and validation, build, Gateway setup, Runtime deploy/invoke
-tests/               68 offline tests (fake model, mocked DynamoDB)
-results/             evaluation outputs, retrieval benchmarks, release log, trace evidence
-docs/                stakeholder brief, region matrix, ADRs, images
-```
 
 ## Running it
 
 ```bash
-python -m venv .venv && source .venv/bin/activate      # Python 3.12
+python -m venv .venv && source .venv/bin/activate     # Python 3.12
 pip install -r requirements.txt
-pytest -q                                              # 68 offline tests, no AWS needed
+pytest -q                                             # 114 offline tests, no AWS needed
 
-# With AWS credentials (ca-central-1) and a Knowledge Base:
-export KB_ID=<your KB id>  BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-4-6
-python -m agents.claims_intake.run --user u-ana \
-  --request "Review claim C-1048 under plan B-21 using the service date."
-python -m agents.appeals_review.run --user u-mei \
-  --request "Compare the original decision for C-1048 with the new documentation."
-python -m agents.claims_intake.run_eval
-python -m agents.appeals_review.run_eval
+# with AWS credentials (ca-central-1), a Knowledge Base and the deployed stack:
+python scripts/invoke_runtime.py --user u-ana --request "Review claim C-1048."
+python scripts/show_queue.py --user u-sam
+python scripts/release.py status
 ```
 
-Deployment: `terraform apply` in `infra/terraform`, then `scripts/setup_gateway.py`, `scripts/build_agent.sh` and `scripts/deploy_runtime.py`. Every release is uploaded under a timestamped S3 key and logged in `results/releases.jsonl`.
+Demo walkthrough: [`docs/demo.md`](docs/demo.md).
 
----
+## Repository layout
+
+```
+agent_platform/     shared platform: tools, retrieval, guardrails, schemas, evaluation, review queue
+agents/             claims_intake/ and appeals_review/: graphs, prompts, evals, Runtime entry points
+ml/                 rework model: features, serving contract, SageMaker pipeline, approval, batch scoring
+infra/terraform/    DynamoDB, Lambda, IAM, S3, SageMaker registry, GitHub OIDC roles (S3 remote state)
+scripts/            build, deploy, release/rollback, load tests, log scan, pre-publish scan
+.github/workflows/  ci (tests, sign-in check, plan) and deploy (main only)
+eval/  data/        golden sets and fictional data
+results/  docs/     evidence, ADRs, improvements log, demo script
+```
 
 ## Architecture decisions
 
-- [ADR-0001: Explicit LangGraph workflows instead of a free-form agent](docs/adr/0001-explicit-langgraph-workflows.md)
-- [ADR-0002: Gateway and Runtime created by scripts, the rest in Terraform](docs/adr/0002-gateway-and-runtime-by-script.md)
-- [ADR-0003: The ML model scores queue priority only](docs/adr/0003-ml-scores-queue-priority.md) *(proposed; built in Phase 5)*
-
-## Status and roadmap
-
-| Phase | Status |
+| ADR | Decision |
 |---|---|
-| 0. Secure account, region verification | ✅ |
-| 1. Stakeholder brief, fictional data, validated evaluation set | ✅ |
-| 2. Retrieval benchmark (FAISS → Bedrock KB + S3 Vectors) | ✅ |
-| 3. Claims intake agent on AgentCore Runtime with Gateway tools | ✅ |
-| 4. Appeals agent on the shared platform, Bedrock Guardrails, security tests, both agents deployed | ✅ |
-| 5. SageMaker pipeline for manual-rework queue prioritization | planned |
-| 6. CI/CD with evaluation gates, dashboards, load test, rollback | planned |
-| 7. Port one read-only workflow to the Claude Agent SDK | planned |
+| [0001](docs/adr/0001-explicit-langgraph-workflows.md) | Explicit LangGraph workflows instead of a free-form agent |
+| [0002](docs/adr/0002-gateway-and-runtime-by-script.md) | Gateway and Runtime by script; everything else in Terraform |
+| [0003](docs/adr/0003-ml-scores-queue-priority.md) | The ML model scores queue priority only |
+| [0004](docs/adr/0004-guardrail-tier-and-placement.md) | Guardrail tier and placement |
+| [0005](docs/adr/0005-ml-serving-contract.md) | A serving contract and feature fingerprint for the rework model |
+| [0006](docs/adr/0006-one-open-task-per-claim.md) | One open review task per claim, enforced by a transaction |
+| [0007](docs/adr/0007-two-tier-delivery.md) | Two-tier delivery: CI deploys workloads, an admin changes identity |
+| [0008](docs/adr/0008-gated-agent-releases.md) | Agent releases through a pinned `live` endpoint |
+
+## Status
+
+| Phase | |
+|---|---|
+| 0–2. Account, data, evaluation set, retrieval benchmark | ✅ |
+| 3. Claims intake agent on AgentCore (Runtime, Gateway, KB) | ✅ |
+| 4. Appeals agent, Bedrock Guardrails, security tests, log scan | ✅ |
+| 5. SageMaker rework-score lifecycle (pipeline, registry, batch scoring) | ✅ pilot |
+| 6. CI/CD, OIDC, remote state, gated releases, rollback drill, load test | ✅ |
+| 7. Portfolio: safe publication ✅ · docs ✅ · Claude Agent SDK port ⏳ | in progress |
 
 ## Known limitations
 
-Full list of measured issues and planned changes: [`docs/improvements.md`](docs/improvements.md).
+- Small held-out sets; retrieval questions come from templates, and real phrasing varies more.
+- Rework model v2's gain over a simple rule is within noise; it is a pilot, used for queue order only.
+- Rollback takes ~4.6 minutes; breaking-point load (where throttling starts) not yet found.
+- The appeals agent has no `live` endpoint or smoke gate yet; agent releases run from a laptop, not CI.
+- The review-task lock has no release path yet: there is no "review completed" flow.
+- The Runtime trusts the caller's user ID from an IAM-authenticated request; production would use a JWT authorizer.
 
-- Small held-out sets; the retrieval questions come from 10 templates, and real analyst phrasing varies more.
-- After filtering, each version has only 15 candidate sections, which makes retrieval easier than on a large policy library.
-- Reranking was deferred because the current question set leaves no headroom.
-- Claude runs through a US inference profile (see Data residency).
+More, with plans: [`docs/improvements.md`](docs/improvements.md).
