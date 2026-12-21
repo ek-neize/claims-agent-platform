@@ -77,3 +77,16 @@ Our own audit events only ever held IDs and outcomes; this came from the platfor
 - A scan that ran before the redeploy was misread as a post-fix result.
 - Rule now: verify a fix with the tool that found the problem, on new traffic, over a window that excludes old events.
 - The scanner now accepts `--minutes` and prints the window it actually used.
+- Rework model: test month has only 104 reworked cases; XGBoost's PR-AUC gain over the rule has a 95% interval
+  crossing zero (local: -0.017 to +0.070). Use a longer evaluation window before relying on the score.
+- Pipeline gate compares against the rule only; add a comparison against the currently approved model (champion/challenger).
+- Pipeline evaluation does not compute the bootstrap interval; add it to evaluation.json.
+## From Lesson 5C (live queue)
+- Duplicate open review tasks: 9 tasks for C-1048, 5 for C-1060 (one per agent run). Idempotency only covers
+  replays of the same request. Fix: create_review_task refuses a second open task per claim (conditional write).
+- Agent flag flakiness propagates into the rework score: C-1060 scores 0.098 with the embedded_instruction flag,
+  0.079 without. Fix the placeholder false positive (intake-v3) before relying on agent_flag_count.
+- Parity check passed at 0.0, but best-iteration and all-trees scoring were identical, so it did not discriminate.
+- Rework model v2 approved as PILOT only: margin over the rule is within noise. Add logistic as a second pipeline
+  candidate and gate on the bootstrap interval of the gain, not the point estimate.
+- Capture intake channel and billed amount on claim records (strong signals in history, not servable today).

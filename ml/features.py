@@ -7,28 +7,33 @@ so they cannot drift apart.
 """
 from __future__ import annotations
 
+import hashlib
+
 import pandas as pd
 
 LABEL = "rework_30d"
 TIME_COLUMN = "submitted_at"
 
+# Serving contract: every feature must be computable from what the platform records at
+# queue time (the claim record + the intake agent's draft). amount, channel and
+# provider_first_claim exist in the history but are NOT captured by the claims platform,
+# so the model may not use them (found in Lesson 5C; see docs/improvements.md).
 NUMERIC = [
-    "amount",
     "days_service_to_submit",
     "n_documents",
     "n_missing_required",
     "near_policy_change",
-    "provider_first_claim",
     "agent_flag_count",
 ]
 CATEGORICAL = {
     "claim_type": ["physio", "mri", "counselling", "dental", "drug"],
-    "channel": ["portal", "email_scan", "fax"],
-    "agent_direction": ["likely_payable", "needs_more_information", "likely_not_payable", "escalate"],
+    "agent_direction": ["likely_payable", "pend_for_documents", "likely_not_payable"],
 }
 
 # Known only after review. Never features.
 FORBIDDEN = {"reviewer_minutes", "final_outcome", "reopened", "rework_reason", LABEL}
+# In the history, but not available when scoring (no source in the claims platform).
+NOT_SERVABLE = {"amount", "channel", "provider_first_claim"}
 # Identity of the member or the record. Not features, by design (ADR-0003).
 NOT_FEATURES = {"claim_id", "member_id", "plan_id", TIME_COLUMN}
 
@@ -58,3 +63,9 @@ def build_matrix(df: pd.DataFrame) -> pd.DataFrame:
     leaked = FORBIDDEN & set(out.columns)
     assert not leaked, f"leakage: {leaked}"
     return out[feature_names()]
+
+
+def feature_set_id() -> str:
+    """Fingerprint of the exact feature list and order. Stored on each registered model;
+    scoring refuses a model whose fingerprint differs from the code doing the scoring."""
+    return hashlib.sha256(",".join(feature_names()).encode()).hexdigest()[:12]

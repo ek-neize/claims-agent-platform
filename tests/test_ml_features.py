@@ -31,8 +31,8 @@ def test_after_review_columns_are_ignored(history):
 
 def test_unknown_category_fails_loudly(history):
     bad = history.head(5).copy()
-    bad.loc[bad.index[0], "channel"] = "carrier_pigeon"
-    with pytest.raises(ValueError, match="unexpected channel"):
+    bad.loc[bad.index[0], "claim_type"] = "carrier_pigeon"
+    with pytest.raises(ValueError, match="unexpected claim_type"):
         build_matrix(bad)
 
 

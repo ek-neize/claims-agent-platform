@@ -11,6 +11,11 @@ Steps:  Prepare -> Train -> Evaluate -> GateCheck --passed--> Register (PendingM
 from __future__ import annotations
 
 import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from ml.features import feature_set_id  # noqa: E402
 
 XGB_VERSION = "3.0-5"
 # Account that hosts SageMaker's built-in algorithm images in ca-central-1
@@ -108,7 +113,8 @@ def build_definition(*, region: str, role_arn: str, bucket: str, code_uri: str, 
         "ModelMetrics": {"ModelQuality": {"Statistics": {
             "ContentType": "application/json",
             "S3Uri": _run_path(bucket, "Evaluate", "evaluation", "evaluation.json")}}},
-        "CustomerMetadataProperties": {"code_uri": code_uri, "selection_metric": "precision_at_20pct"},
+        "CustomerMetadataProperties": {"code_uri": code_uri, "selection_metric": "precision_at_20pct",
+                                       "feature_set": feature_set_id()},
     }}
 
     fail = {"Name": "NotBetterThanRule", "Type": "Fail", "Arguments": {

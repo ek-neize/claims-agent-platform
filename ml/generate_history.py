@@ -28,7 +28,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 CLAIM_TYPES = ["physio", "mri", "counselling", "dental", "drug"]
 CHANNELS = ["portal", "email_scan", "fax"]
-DIRECTIONS = ["likely_payable", "needs_more_information", "likely_not_payable", "escalate"]
+# must equal agent_platform.schemas.Direction: the values the intake agent can actually produce
+DIRECTIONS = ["likely_payable", "pend_for_documents", "likely_not_payable"]
 START = date(2025, 12, 1)
 END = date(2026, 11, 30)
 
@@ -63,7 +64,7 @@ def generate(n: int, seed: int) -> pd.DataFrame:
         flags = int(rng.poisson(0.25))
         direction = rng.choice(
             DIRECTIONS,
-            p=[0.6, 0.25, 0.1, 0.05] if n_missing == 0 else [0.2, 0.65, 0.07, 0.08],
+            p=[0.65, 0.23, 0.12] if n_missing == 0 else [0.2, 0.7, 0.1],
         )
 
         # the "true" process: log-odds of rework (the model never sees this formula)
@@ -77,7 +78,7 @@ def generate(n: int, seed: int) -> pd.DataFrame:
             + 0.5 * (claim_type == "mri")
             + 0.4 * (amount > 1500)
             + 0.3 * (days_to_submit > 150)
-            + 0.7 * (direction == "escalate")
+            + 0.5 * (direction == "likely_not_payable")
             - 0.15 * min(n_docs, 4)
             + 0.6 * (near_change and claim_type == "physio")  # interaction a linear model misses
         )
