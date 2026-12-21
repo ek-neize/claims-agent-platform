@@ -25,8 +25,9 @@ data "aws_iam_policy_document" "gateway_assume" {
 }
 
 resource "aws_iam_role" "gateway" {
-  name               = "${local.prefix}-gateway-role"
-  assume_role_policy = data.aws_iam_policy_document.gateway_assume.json
+  name                 = "${local.prefix}-gateway-role"
+  permissions_boundary = aws_iam_policy.workload_boundary.arn
+  assume_role_policy   = data.aws_iam_policy_document.gateway_assume.json
 }
 
 # The Gateway may invoke exactly one function: the tools Lambda.

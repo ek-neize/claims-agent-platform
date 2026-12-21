@@ -66,8 +66,9 @@ data "aws_iam_policy_document" "agent_assume" {
 }
 
 resource "aws_iam_role" "agent" {
-  name               = "${local.prefix}-agent-runtime-role"
-  assume_role_policy = data.aws_iam_policy_document.agent_assume.json
+  name                 = "${local.prefix}-agent-runtime-role"
+  permissions_boundary = aws_iam_policy.workload_boundary.arn
+  assume_role_policy   = data.aws_iam_policy_document.agent_assume.json
 }
 
 data "aws_iam_policy_document" "agent" {

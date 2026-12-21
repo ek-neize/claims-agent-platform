@@ -116,3 +116,12 @@ jobs:
           if grep -qE "must be replaced|will be destroyed" plan.txt; then
             echo "::warning::this plan DESTROYS or REPLACES resources - read it before merging"
           fi
+      - name: Would the deploy pipeline apply this on its own?
+        if: always()
+        working-directory: infra/terraform
+        run: |
+          [ -f tfplan ] || exit 0
+          terraform show -json tfplan > plan.json
+          if python ../../scripts/plan_guard.py plan.json > guard.txt; then verdict="yes: CI will deploy it after merge"
+          else verdict="NO: after merge an admin must apply it from main"; echo "::warning::$verdict"; fi
+          { echo ""; echo "**Auto-deploy after merge:** $verdict"; echo '```'; cat guard.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

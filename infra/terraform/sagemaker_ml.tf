@@ -54,7 +54,8 @@ resource "aws_sagemaker_model_package_group" "rework" {
 
 # ---------- one role for the pipeline and the jobs it starts ----------
 resource "aws_iam_role" "sagemaker_ml" {
-  name = "claims-agent-dev-sagemaker-ml"
+  name                 = "claims-agent-dev-sagemaker-ml"
+  permissions_boundary = aws_iam_policy.workload_boundary.arn
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
