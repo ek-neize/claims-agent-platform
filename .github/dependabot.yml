@@ -1,0 +1,8 @@
+# Keep GitHub Actions versions current (e.g. the Node 20 deprecation notice on setup-python@v5 /
+# setup-terraform@v3). Dependabot opens a PR; the ruleset's three required checks gate it like any change.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"

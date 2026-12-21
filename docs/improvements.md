@@ -138,3 +138,8 @@ Our own audit events only ever held IDs and outcomes; this came from the platfor
 - Repo public; ruleset "main: PR + green CI" active (tests, aws-sign-in, terraform-plan). Verified: a direct push
   by the owner is rejected (GH013). One empty test commit (f58e7e4) predates the ruleset and proved the gap.
 - Fork PR workflows require approval for all external contributors.
+
+## After 7B
+- Deploy run failed on the first no-change merge: the Summary step ended with `[ -f guard.txt ] && ...`, which
+  returns 1 when the file is absent. Fixed with an explicit `if` (PR #11); the next no-change deploy passed.
+- Actions on Node 20 (setup-python@v5, setup-terraform@v3) flagged as deprecated: Dependabot now proposes upgrades.
