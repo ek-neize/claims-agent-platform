@@ -28,6 +28,7 @@ Two AI agents on one shared AWS platform, from retrieval benchmark to gated prod
 | Releases | eval gate + smoke gate; a bad config release rejected; rollback drill **275 s** to verified | `results/promotions.jsonl` |
 | Load (deployed agent) | concurrency 1 → 8: p50 **~8.9 s flat**, **52 req/min**, 0 errors, 0 throttles | `results/load_test.json` |
 | Cost | **≈ $0.019** model cost per claim (2,475 in + 651 out tokens, measured) | `results/load_test.json` |
+| Claude Agent SDK port (read-only) | **23/23**, same golden set; ~3× latency, ~4× tokens vs LangGraph | ADR-0009 |
 
 Held-out sets are small and were run once, after each design was frozen: they show no failures, not proof (the 95% interval for 7/7 is roughly 59–100%).
 
@@ -174,6 +175,7 @@ results/  docs/     evidence, ADRs, improvements log, demo script
 | [0006](docs/adr/0006-one-open-task-per-claim.md) | One open review task per claim, enforced by a transaction |
 | [0007](docs/adr/0007-two-tier-delivery.md) | Two-tier delivery: CI deploys workloads, an admin changes identity |
 | [0008](docs/adr/0008-gated-agent-releases.md) | Agent releases through a pinned `live` endpoint |
+| [0009](docs/adr/0009-langgraph-vs-agent-sdk.md) | Keep LangGraph for intake; Agent SDK port as a measured comparison |
 
 ## Status
 
@@ -184,7 +186,7 @@ results/  docs/     evidence, ADRs, improvements log, demo script
 | 4. Appeals agent, Bedrock Guardrails, security tests, log scan | ✅ |
 | 5. SageMaker rework-score lifecycle (pipeline, registry, batch scoring) | ✅ pilot |
 | 6. CI/CD, OIDC, remote state, gated releases, rollback drill, load test | ✅ |
-| 7. Portfolio: safe publication ✅ · docs ✅ · Claude Agent SDK port ⏳ | in progress |
+| 7. Portfolio: safe publication, docs, Claude Agent SDK port (23/23, ADR-0009) | ✅ |
 
 ## Known limitations
 
