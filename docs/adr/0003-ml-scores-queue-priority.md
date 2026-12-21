@@ -1,6 +1,6 @@
 # ADR-0003: The ML model scores queue priority only
 
-**Status:** Proposed (implemented in Phase 5) · **Date:** 2026-12-19
+**Status:** Accepted (implemented in Phase 5; v2 in pilot, see ADR-0005) · **Date:** 2026-12-19
 
 ## Context
 Phase 5 adds a model that predicts whether a case will need manual rework, for example a second
