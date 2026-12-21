@@ -39,10 +39,8 @@ done
 find "$BUILD" -name "__pycache__" -prune -exec rm -rf {} +
 find "$BUILD" -path "*.dist-info/*" \( -name RECORD -o -name INSTALLER -o -name REQUESTED -o -name direct_url.json \) -delete
 
-# 4. normalise permissions and timestamps, then zip in a fixed order without extra attributes
-find "$BUILD" -type d -exec chmod 755 {} +
-find "$BUILD" -type f -exec chmod 644 {} +
-find "$BUILD" -exec touch -h -d "1980-01-02 00:00:00 UTC" {} +
-(cd "$BUILD" && find . -type f | LC_ALL=C sort | TZ=UTC zip -q -X -D ../tools_lambda.zip -@)
+# 4. zip with fixed order, timestamps and permissions, and no compression, so the bytes do not depend
+#    on the machine's zip/zlib version (the system zip gave different archives on the laptop and in CI)
+python3 scripts/deterministic_zip.py "$BUILD" build/tools_lambda.zip >/dev/null
 
 echo "built build/tools_lambda.zip  sha256=$(sha256sum build/tools_lambda.zip | cut -c1-16)  ($(du -h build/tools_lambda.zip | cut -f1))"
