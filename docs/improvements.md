@@ -90,3 +90,16 @@ Our own audit events only ever held IDs and outcomes; this came from the platfor
 - Rework model v2 approved as PILOT only: margin over the rule is within noise. Add logistic as a second pipeline
   candidate and gate on the bootstrap interval of the gain, not the point estimate.
 - Capture intake channel and billed amount on claim records (strong signals in history, not servable today).
+
+## Lesson 6B (done)
+- One open review task per claim: transactional per-claim lock; 12 historical duplicates superseded
+  (results/data_fixes.jsonl); verified live: a fresh C-1048 run returned the existing task.
+- Lambda build reproducible across machines (laptop and CI both 92c63b9e735f7fa5): lock file,
+  stripped installer metadata, Python-written stored zip (system zip/zlib differed between machines).
+- Phantom IAM diff removed: gateway policy no longer reads the Lambda ARN from the changing resource.
+
+## Open
+- main is NOT enforced: rulesets need a public repo or GitHub Pro. Plan: scan full history for secrets,
+  make public in Lesson 7, then require tests + aws-sign-in + terraform-plan.
+- Concurrency of the per-claim lock is untested against real DynamoDB (moto is not thread-safe): 6C load test.
+- The lock is never released: there is no "review completed" flow yet. Closing a task must delete open#<claim>.
