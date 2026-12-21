@@ -60,6 +60,7 @@ resource "aws_cloudwatch_log_group" "tools_lambda" {
 
 resource "aws_lambda_function" "tools" {
   function_name    = "${local.prefix}-tools"
+  description      = "Claims tools behind AgentCore Gateway (deployed by CI from main)"
   role             = aws_iam_role.tools_lambda.arn
   runtime          = "python3.12"
   architectures    = ["x86_64"]
