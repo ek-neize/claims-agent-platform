@@ -78,7 +78,7 @@ jobs:
           a=$(grep -o 'sha256=[0-9a-f]*' build1.txt); b=$(grep -o 'sha256=[0-9a-f]*' build2.txt)
           [ "$a" = "$b" ] || { echo "::error::Lambda build is not reproducible ($a vs $b)"; exit 1; }
           echo "LAMBDA_HASH=${a#sha256=}" >> "$GITHUB_ENV"
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: "1.17.3"     # same as the laptop: state written by one must be readable by the other
           terraform_wrapper: false
