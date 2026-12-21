@@ -32,9 +32,12 @@ resource "aws_iam_role" "gateway" {
 # The Gateway may invoke exactly one function: the tools Lambda.
 data "aws_iam_policy_document" "gateway" {
   statement {
-    sid       = "InvokeToolsLambda"
-    actions   = ["lambda:InvokeFunction"]
-    resources = [aws_lambda_function.tools.arn]
+    sid     = "InvokeToolsLambda"
+    actions = ["lambda:InvokeFunction"]
+    # Built from known values, NOT aws_lambda_function.tools.arn: referencing the function made
+    # Terraform defer this document whenever the code changed, so every code deploy showed this
+    # policy as "removed -> known after apply" although it never actually changed (Lesson 6B).
+    resources = ["arn:aws:lambda:${var.region}:${data.aws_caller_identity.current.account_id}:function:${local.prefix}-tools"]
   }
 }
 

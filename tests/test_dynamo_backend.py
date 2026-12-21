@@ -95,7 +95,9 @@ def test_conditional_write_creates_one_task(lambda_module):
     b = call(lambda_module, "create_review_task", "u-ana", claim_id="C-1048", draft=good_draft(), idempotency_key=key)
     assert a["created"] is True and b["created"] is False and a["task_id"] == b["task_id"]
     items = boto3.resource("dynamodb", region_name="ca-central-1").Table("claims-agent-dev-review-tasks").scan()["Items"]
-    assert len(items) == 1
+    # one task, plus (since Lesson 6B) the claim's open-task lock record
+    assert len([i for i in items if i.get("record_type") != "open_task_lock"]) == 1
+    assert [i["idempotency_key"] for i in items if i.get("record_type") == "open_task_lock"] == ["open#C-1048"]
 
 
 def test_conflicting_replay_refused(lambda_module):

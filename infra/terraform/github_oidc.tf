@@ -5,10 +5,10 @@
 # matches, hands out credentials that expire within the hour.
 
 locals {
-  github_repo       = "ek-neize/claims-agent-platform"
-  tfstate_bucket    = "claims-agent-dev-tfstate-${data.aws_caller_identity.current.account_id}"
-  tfstate_key       = "claims-agent-platform/dev/terraform.tfstate"
-  oidc_host         = "token.actions.githubusercontent.com"
+  github_repo    = "ek-neize/claims-agent-platform"
+  tfstate_bucket = "claims-agent-dev-tfstate-${data.aws_caller_identity.current.account_id}"
+  tfstate_key    = "claims-agent-platform/dev/terraform.tfstate"
+  oidc_host      = "token.actions.githubusercontent.com"
 }
 
 # The account already had a GitHub OIDC provider (AWS allows one per URL). We reference it
@@ -63,10 +63,10 @@ resource "aws_iam_role_policy" "github_ci" {
       },
       {
         # ReadOnlyAccess can read every item in every table. CI never needs claim data.
-        Sid      = "DenyCaseData"
-        Effect   = "Deny"
-        Action   = ["dynamodb:GetItem", "dynamodb:BatchGetItem", "dynamodb:Query", "dynamodb:Scan",
-                    "dynamodb:GetRecords", "dynamodb:PartiQLSelect"]
+        Sid    = "DenyCaseData"
+        Effect = "Deny"
+        Action = ["dynamodb:GetItem", "dynamodb:BatchGetItem", "dynamodb:Query", "dynamodb:Scan",
+        "dynamodb:GetRecords", "dynamodb:PartiQLSelect"]
         Resource = "arn:aws:dynamodb:${var.region}:${data.aws_caller_identity.current.account_id}:table/claims-agent-*"
       },
       {
@@ -80,8 +80,8 @@ resource "aws_iam_role_policy" "github_ci" {
         Sid    = "DenyModelsLogsSecrets"
         Effect = "Deny"
         Action = ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream", "bedrock:Retrieve",
-                  "bedrock:RetrieveAndGenerate", "bedrock-agentcore:Invoke*", "logs:GetLogEvents",
-                  "logs:FilterLogEvents", "logs:StartQuery", "secretsmanager:GetSecretValue"]
+          "bedrock:RetrieveAndGenerate", "bedrock-agentcore:Invoke*", "logs:GetLogEvents",
+        "logs:FilterLogEvents", "logs:StartQuery", "secretsmanager:GetSecretValue"]
         Resource = "*"
       },
     ]

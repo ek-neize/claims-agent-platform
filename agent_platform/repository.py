@@ -108,8 +108,16 @@ class DynamoRepository:
 # Review tasks (idempotent writes)
 # ---------------------------------------------------------------------------
 
+OPEN_LOCK = "open_task_lock"  # record_type of the "this claim has an open task" marker
+
+
+def open_lock_key(claim_id: str) -> str:
+    return f"open#{claim_id}"
+
+
 class FileTaskStore:
-    """put_if_absent(key, task) -> (stored_task, created)."""
+    """put_if_absent(key, task) -> (stored_task, created).
+    put_claim_task(key, task) -> (stored_task, created, reason): also at most ONE open task per claim."""
 
     def __init__(self, path: Path | None = None):
         self.path = path or (STATE_DIR / "review_tasks.json")
@@ -128,11 +136,25 @@ class FileTaskStore:
             self.path.write_text(json.dumps(data, indent=2))
             return task, True
 
+    def put_claim_task(self, key: str, task: dict) -> tuple[dict, bool, str]:
+        with self._lock:
+            data = self._read()
+            if key in data:
+                return data[key], False, "replay"
+            lock = data.get(open_lock_key(task["claim_id"]))
+            if lock:
+                return data.get(lock["task_key"], lock), False, "open_task_exists"
+            data[key] = task
+            data[open_lock_key(task["claim_id"])] = _open_lock(key, task)
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self.path.write_text(json.dumps(data, indent=2))
+            return task, True, "created"
+
     def get(self, key: str) -> dict | None:
         return self._read().get(key)
 
     def all(self) -> list[dict]:
-        return list(self._read().values())
+        return [t for t in self._read().values() if t.get("record_type") != OPEN_LOCK]
 
 
 class DynamoTaskStore:
@@ -152,6 +174,33 @@ class DynamoTaskStore:
                 raise
             return self.get(key), False
 
+    def put_claim_task(self, key: str, task: dict) -> tuple[dict, bool, str]:
+        """Write the task AND its claim's open-task lock in one transaction: both or neither.
+        Two requests racing for the same claim cannot both succeed, even on different Lambdas."""
+        from botocore.exceptions import ClientError
+        # table.meta.client is boto3's "resource" client: it converts Python values to DynamoDB types
+        # itself, so items are passed as plain dicts (floats as Decimal), not pre-serialised.
+        item = _dynamo_safe
+        lock_key = open_lock_key(task["claim_id"])
+        try:
+            self.table.meta.client.transact_write_items(TransactItems=[
+                {"Put": {"TableName": self.table.name, "Item": item({"idempotency_key": key, **task}),
+                         "ConditionExpression": "attribute_not_exists(idempotency_key)"}},
+                {"Put": {"TableName": self.table.name, "Item": item({"idempotency_key": lock_key, **_open_lock(key, task)}),
+                         "ConditionExpression": "attribute_not_exists(idempotency_key)"}},
+            ])
+            return task, True, "created"
+        except ClientError as e:
+            if e.response["Error"]["Code"] != "TransactionCanceledException":
+                raise
+            codes = [r.get("Code") for r in e.response.get("CancellationReasons", [])]
+            if codes and codes[0] == "ConditionalCheckFailed":
+                return self.get(key), False, "replay"
+            lock = self.get(lock_key)
+            if lock is None:
+                raise  # cancelled for another reason (throttling, conflict): let the caller retry
+            return self.get(lock["task_key"]) or lock, False, "open_task_exists"
+
     def get(self, key: str) -> dict | None:
         item = self.table.get_item(Key={"idempotency_key": key}, ConsistentRead=True).get("Item")
         if not item:
@@ -161,7 +210,25 @@ class DynamoTaskStore:
         return item
 
     def all(self) -> list[dict]:
-        return [_plain(i) for i in self.table.scan().get("Items", [])]
+        items, kw = [], {}
+        while True:  # scan pages: one call returns at most 1 MB
+            page = self.table.scan(**kw)
+            items += page.get("Items", [])
+            if "LastEvaluatedKey" not in page:
+                break
+            kw["ExclusiveStartKey"] = page["LastEvaluatedKey"]
+        return [_plain(i) for i in items if i.get("record_type") != OPEN_LOCK]
+
+
+def _open_lock(task_key: str, task: dict) -> dict:
+    return {"record_type": OPEN_LOCK, "claim_id": task["claim_id"], "task_id": task["task_id"],
+            "task_key": task_key, "created_at": task["created_at"]}
+
+
+def _dynamo_safe(d: dict) -> dict:
+    """The low-level DynamoDB serializer rejects floats; route through JSON with Decimal."""
+    from decimal import Decimal
+    return json.loads(json.dumps(d), parse_float=Decimal)
 
 
 def default_backend():
