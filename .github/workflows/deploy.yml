@@ -58,9 +58,11 @@ jobs:
         run: |
           terraform init -input=false
           set +e
-          terraform plan -input=false -no-color -lock-timeout=300s -detailed-exitcode -out=tfplan
+          terraform plan -input=false -no-color -lock-timeout=300s -detailed-exitcode -out=tfplan > plan.txt 2>&1
           code=$?
           set -e
+          # resource names and actions only: attribute values never go into the (public) log
+          grep -E "^  # |^Plan:|No changes|^Error|^│ Error" plan.txt || true
           [ "$code" = "1" ] && { echo "::error::terraform plan failed"; exit 1; }
           echo "changes=$([ "$code" = "2" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
       - name: Guard - destructive or identity-tier changes need a human
@@ -72,7 +74,13 @@ jobs:
       - name: Apply
         if: steps.plan.outputs.changes == 'yes'
         working-directory: infra/terraform
-        run: terraform apply -input=false -no-color -lock-timeout=300s tfplan
+        run: |
+          set +e
+          terraform apply -input=false -no-color -lock-timeout=300s tfplan > apply.txt 2>&1
+          code=$?
+          set -e
+          grep -E "Creating|Modifying|Destroying|complete|^Error|^│ Error" apply.txt || true
+          exit $code    # the apply's own result decides the step, not the filter
       - name: Summary
         if: always()
         working-directory: infra/terraform
